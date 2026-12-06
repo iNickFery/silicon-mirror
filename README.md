@@ -26,4 +26,4 @@ cargo run --release
 ## رندر موازی روی GitHub Actions (18 Workers)
 
 1. از تب **Actions** ورک‌فلو **Render Silicon Mirror (9m Parallel Pipeline)** را اجرا کنید.
-2. کیفیت دلخواه (`preview`، `fullhd` یا `uhd4k`) را انتخاب کرده و پس از اتمام کار، فایل نهایی `silicon_mirror_9m.mp4` را از بخش **Artifacts** دانلود کنید.
+2. کیفیت دلخواه (`preview`، `fullhd`، `uhd4k` یا `uhd8k` برای 8K 60fps) را انتخاب کرده و پس از اتمام کار، ابتدا نسخه کم‌حجم `silicon-mirror-9m-480p60` یا نسخه کامل `silicon-mirror-9m-<preset>` را از بخش **Artifacts** دانلود کنید.

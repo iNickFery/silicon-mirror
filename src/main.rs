@@ -161,7 +161,7 @@ fn main() -> io::Result<()> {
     let chunk_frames = end_frame - start_frame;
 
     let frame_bytes = (cfg.width as usize) * (cfg.height as usize) * 4;
-    let batch_size = ((256 * 1024 * 1024) / frame_bytes.max(1)).clamp(4, 64) as u32;
+    let batch_size = ((256 * 1024 * 1024) / frame_bytes.max(1)).clamp(2, 64) as u32;
 
     let temp_audio_path = if cfg.total_chunks == 1 && !cfg.no_audio {
         let wav_path = format!("{}.soundtrack.wav", cfg.output);

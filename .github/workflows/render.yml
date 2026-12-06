@@ -12,6 +12,7 @@ on:
           - preview
           - fullhd
           - uhd4k
+          - uhd8k
       crf:
         description: "کیفیت انکود x264 (عدد کمتر = کیفیت بالاتر، پیشنهاد: 16 تا 18)"
         required: true
@@ -83,6 +84,8 @@ jobs:
               WIDTH=960; HEIGHT=540; FPS=30 ;;
             uhd4k)
               WIDTH=3840; HEIGHT=2160; FPS=60 ;;
+            uhd8k)
+              WIDTH=7680; HEIGHT=4320; FPS=60 ;;
             *)
               WIDTH=1920; HEIGHT=1080; FPS=60 ;;
           esac

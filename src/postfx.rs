@@ -224,8 +224,8 @@ pub fn apply_post_fx(
             }
         }
 
-        let rad_x = (bw / 96).clamp(3, 14);
-        let rad_y = (bh / 54).clamp(3, 14);
+        let rad_x = (bw / 96).clamp(3, 24);
+        let rad_y = (bh / 54).clamp(3, 24);
         box_blur_h(&buf_a, &mut buf_b, bw, bh, rad_x);
         box_blur_v(&buf_b, &mut buf_a, bw, bh, rad_y);
         box_blur_h(&buf_a, &mut buf_b, bw, bh, rad_x);
