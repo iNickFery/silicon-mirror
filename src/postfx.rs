@@ -3,31 +3,64 @@ use tiny_skia::Pixmap;
 
 #[inline]
 pub fn bloom_for_time(t: f32) -> f32 {
-    // Slightly boost bloom during peak energy transitions
-    let flash1 = smoothstep(43.8, 45.0, t) * (1.0 - smoothstep(45.0, 46.2, t));
-    let flash2 = smoothstep(60.8, 62.0, t) * (1.0 - smoothstep(62.0, 63.6, t));
-    0.42 + (flash1 + flash2) * 0.25
+    // Boost bloom during high-energy transitions across the 540s timeline
+    let f0 = smoothstep(19.4, 20.0, t) * (1.0 - smoothstep(20.0, 21.0, t));
+    let f3 = smoothstep(282.0, 285.0, t) * (1.0 - smoothstep(285.0, 287.0, t));
+    let f4 = smoothstep(362.0, 365.0, t) * (1.0 - smoothstep(365.0, 368.0, t));
+    0.42 + (f0 + f3 + f4) * 0.25
 }
 
 #[inline]
 pub fn chroma_for_time(t: f32) -> f32 {
-    // Scene 1 binary burst
-    let s1 = smoothstep(3.4, 3.7, t) * (1.0 - smoothstep(3.9, 4.7, t)) * 3.5;
-    // Scene 3 coral error shockwave (t = 27.0 + 7.15 = 34.15)
-    let err_dt = t - 34.15;
-    let s3_err = if err_dt >= 0.0 && err_dt < 1.3 {
-        (-err_dt * 4.5).exp() * 9.5
+    // Cold Open flash (20.0s)
+    let c0 = smoothstep(19.4, 20.0, t) * (1.0 - smoothstep(20.0, 21.0, t)) * 6.5;
+
+    // Act I: IF/ELSE shatter (71.0s)
+    let c1 = smoothstep(70.5, 71.5, t) * (1.0 - smoothstep(72.5, 75.0, t)) * 6.0;
+
+    // Act II: QUEEN vector discovery (177.5s)
+    let c2 = smoothstep(177.0, 178.0, t) * (1.0 - smoothstep(179.5, 181.5, t)) * 4.0;
+
+    // Act III: 3 error impacts (210.5s, 223.0s, 234.5s) & Grokking snap (258.0s) & Supernova (285.0s)
+    let err_ts = [210.5f32, 223.0, 234.5, 258.0];
+    let mut c3 = 0.0f32;
+    for &et in &err_ts {
+        let dt = t - et;
+        if dt >= 0.0 && dt < 1.5 {
+            c3 += (-dt * 4.0).exp() * 9.0;
+        }
+    }
+    let c3_flash = smoothstep(282.5, 285.0, t) * (1.0 - smoothstep(285.0, 286.5, t)) * 7.5;
+
+    // Act IV: Singularity burst (365.0s)
+    let c4 = smoothstep(362.5, 365.0, t) * (1.0 - smoothstep(365.0, 367.5, t)) * 9.5;
+
+    // Act V: Shadow Dark Twist glitch bursts (405..428s)
+    let s5_hit = if t >= 405.0 && t <= 408.0 {
+        (-(t - 405.0) * 2.2).exp() * 10.5
+    } else if t >= 408.0 && t <= 428.0 && (t * 6.5).fract() < 0.12 {
+        6.5
     } else {
         0.0
     };
-    // Scene 3 -> 4 supernova flash (t = 45.0)
-    let s3_flash = smoothstep(44.1, 45.0, t) * (1.0 - smoothstep(45.0, 45.9, t)) * 7.0;
-    // Scene 4 -> 5 singularity burst (t = 62.0)
-    let s4_burst = smoothstep(61.0, 62.0, t) * (1.0 - smoothstep(62.0, 63.4, t)) * 9.0;
-    // Scene 6 iris fusion peak (t = 84.5..86.5)
-    let s6_fuse = smoothstep(83.8, 85.2, t) * (1.0 - smoothstep(85.2, 86.8, t)) * 4.2;
 
-    s1 + s3_err + s3_flash + s4_burst + s6_fuse
+    // Act VI: Iris fusion peak (508..516s)
+    let c6 = smoothstep(506.0, 511.0, t) * (1.0 - smoothstep(511.0, 516.0, t)) * 4.2;
+
+    c0 + c1 + c2 + c3 + c3_flash + c4 + s5_hit + c6
+}
+
+#[inline]
+pub fn glitch_for_time(t: f32) -> f32 {
+    if t >= 19.6 && t <= 20.2 {
+        0.7
+    } else if t >= 405.0 && t <= 407.2 {
+        1.0
+    } else if t >= 412.0 && t <= 427.0 && (t * 5.7).fract() < 0.09 {
+        0.65
+    } else {
+        0.0
+    }
 }
 
 fn box_blur_h(src: &[[f32; 3]], dst: &mut [[f32; 3]], w: usize, h: usize, rad: usize) {
@@ -84,7 +117,13 @@ fn box_blur_v(src: &[[f32; 3]], dst: &mut [[f32; 3]], w: usize, h: usize, rad: u
     }
 }
 
-pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_strength: f32) {
+pub fn apply_post_fx(
+    pixmap: &mut Pixmap,
+    frame: u32,
+    chroma_amount: f32,
+    bloom_strength: f32,
+    glitch_amount: f32,
+) {
     let w = pixmap.width() as usize;
     let h = pixmap.height() as usize;
     if w < 8 || h < 8 {
@@ -93,7 +132,33 @@ pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_
 
     let data = pixmap.data_mut();
 
-    // 1. Optional Radial Chromatic Aberration (only allocated/executed during impact beats)
+    // 0. Optional Horizontal Glitch Band Slicing (Shadow twist / Cold open shock)
+    if glitch_amount > 0.05 {
+        let band_h = (h / 26).max(4);
+        let max_shift = ((w as f32 * 0.025) * glitch_amount) as isize;
+        let mut row_tmp = vec![0u8; w * 4];
+        for y in 0..h {
+            let band_idx = (y / band_h) as u32;
+            let hval = hash_u32(band_idx ^ frame.wrapping_mul(0x7f4a_7c15));
+            if (hval % 7) == 0 {
+                let shift = ((hval >> 8) as isize % (2 * max_shift + 1)) - max_shift;
+                if shift != 0 {
+                    let row_start = y * w * 4;
+                    row_tmp.copy_from_slice(&data[row_start..row_start + w * 4]);
+                    for x in 0..w {
+                        let sx = (x as isize - shift).clamp(0, w as isize - 1) as usize;
+                        let dst_i = row_start + x * 4;
+                        let src_i = sx * 4;
+                        data[dst_i] = row_tmp[src_i];
+                        data[dst_i + 1] = row_tmp[src_i + 1];
+                        data[dst_i + 2] = row_tmp[src_i + 2];
+                    }
+                }
+            }
+        }
+    }
+
+    // 1. Optional Radial Chromatic Aberration
     if chroma_amount > 0.15 {
         let src_copy = data.to_vec();
         let cx = w as f32 * 0.5;
@@ -130,7 +195,7 @@ pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_
         }
     }
 
-    // 2. Optical Bloom (1/4 downsample + bright-pass + 2x separable box blur + additive blend)
+    // 2. Optical Bloom
     let bw = (w / 4).max(1);
     let bh = (h / 4).max(1);
     let mut buf_a = vec![[0.0f32; 3]; bw * bh];
@@ -149,18 +214,9 @@ pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_
                 let i01 = (sy1 * w + sx0) * 4;
                 let i11 = (sy1 * w + sx1) * 4;
 
-                let r = (data[i00] as f32 + data[i10] as f32 + data[i01] as f32 + data[i11] as f32)
-                    * 0.25;
-                let g = (data[i00 + 1] as f32
-                    + data[i10 + 1] as f32
-                    + data[i01 + 1] as f32
-                    + data[i11 + 1] as f32)
-                    * 0.25;
-                let b = (data[i00 + 2] as f32
-                    + data[i10 + 2] as f32
-                    + data[i01 + 2] as f32
-                    + data[i11 + 2] as f32)
-                    * 0.25;
+                let r = (data[i00] as f32 + data[i10] as f32 + data[i01] as f32 + data[i11] as f32) * 0.25;
+                let g = (data[i00 + 1] as f32 + data[i10 + 1] as f32 + data[i01 + 1] as f32 + data[i11 + 1] as f32) * 0.25;
+                let b = (data[i00 + 2] as f32 + data[i10 + 2] as f32 + data[i01 + 2] as f32 + data[i11 + 2] as f32) * 0.25;
 
                 let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
                 let weight = clamp01((luma - 0.36) / 0.64).powf(1.25);
@@ -176,7 +232,7 @@ pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_
         box_blur_v(&buf_b, &mut buf_a, bw, bh, rad_y);
     }
 
-    // 3. Composite Bloom + Subtle 35mm Micro Film Grain (kills dark gradient banding)
+    // 3. Composite Bloom + Subtle Film Grain
     let frame_seed = frame.wrapping_mul(0x9e37_79b9);
     let max_bx = (bw - 1) as f32;
     let max_by = (bh - 1) as f32;
@@ -214,7 +270,6 @@ pub fn apply_post_fx(pixmap: &mut Pixmap, frame: u32, chroma_amount: f32, bloom_
                 b += (c00[2] * w00 + c10[2] * w10 + c01[2] * w01 + c11[2] * w11) * bloom_strength;
             }
 
-            // Deterministic temporal film grain (±2.2 luma)
             let hval = hash_u32((y * w + x) as u32 ^ frame_seed);
             let grain = ((hval & 0xff) as f32 / 127.5 - 1.0) * 2.2;
 

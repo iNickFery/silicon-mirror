@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 use tiny_skia::Pixmap;
 
-const DURATION_SECS: f32 = 90.0;
+const DURATION_SECS: f32 = 540.0;
 
 struct Config {
     width: u32,
@@ -110,18 +110,20 @@ fn render_frame_bytes(frame: u32, fps: u32, width: u32, height: u32) -> Vec<u8> 
     let mut pixmap = Pixmap::new(width, height).expect("Failed to allocate Pixmap");
     let t = frame as f32 / fps as f32;
 
-    if t < 12.0 {
-        scenes::scene1::render(&mut pixmap, (t / 12.0).clamp(0.0, 1.0), t);
-    } else if t < 27.0 {
-        scenes::scene2::render(&mut pixmap, ((t - 12.0) / 15.0).clamp(0.0, 1.0), t);
-    } else if t < 45.0 {
-        scenes::scene3::render(&mut pixmap, ((t - 27.0) / 18.0).clamp(0.0, 1.0), t);
-    } else if t < 62.0 {
-        scenes::scene4::render(&mut pixmap, ((t - 45.0) / 17.0).clamp(0.0, 1.0), t);
-    } else if t < 78.0 {
-        scenes::scene5::render(&mut pixmap, ((t - 62.0) / 16.0).clamp(0.0, 1.0), t);
+    if t < 35.0 {
+        scenes::scene0::render(&mut pixmap, (t / 35.0).clamp(0.0, 1.0), t);
+    } else if t < 105.0 {
+        scenes::scene1::render(&mut pixmap, ((t - 35.0) / 70.0).clamp(0.0, 1.0), t);
+    } else if t < 190.0 {
+        scenes::scene2::render(&mut pixmap, ((t - 105.0) / 85.0).clamp(0.0, 1.0), t);
+    } else if t < 285.0 {
+        scenes::scene3::render(&mut pixmap, ((t - 190.0) / 95.0).clamp(0.0, 1.0), t);
+    } else if t < 365.0 {
+        scenes::scene4::render(&mut pixmap, ((t - 285.0) / 80.0).clamp(0.0, 1.0), t);
+    } else if t < 450.0 {
+        scenes::scene5::render(&mut pixmap, ((t - 365.0) / 85.0).clamp(0.0, 1.0), t);
     } else {
-        scenes::scene6::render(&mut pixmap, ((t - 78.0) / 12.0).clamp(0.0, 1.0), t);
+        scenes::scene6::render(&mut pixmap, ((t - 450.0) / 90.0).clamp(0.0, 1.0), t);
     }
 
     postfx::apply_post_fx(
@@ -129,6 +131,7 @@ fn render_frame_bytes(frame: u32, fps: u32, width: u32, height: u32) -> Vec<u8> 
         frame,
         postfx::chroma_for_time(t),
         postfx::bloom_for_time(t),
+        postfx::glitch_for_time(t),
     );
 
     pixmap.take()
@@ -153,8 +156,8 @@ fn main() -> io::Result<()> {
     }
 
     let total_frames = (DURATION_SECS * cfg.fps as f32).round() as u32;
-    let start_frame = (total_frames * cfg.chunk) / cfg.total_chunks;
-    let end_frame = (total_frames * (cfg.chunk + 1)) / cfg.total_chunks;
+    let start_frame = ((total_frames as u64 * cfg.chunk as u64) / cfg.total_chunks as u64) as u32;
+    let end_frame = ((total_frames as u64 * (cfg.chunk as u64 + 1)) / cfg.total_chunks as u64) as u32;
     let chunk_frames = end_frame - start_frame;
 
     let frame_bytes = (cfg.width as usize) * (cfg.height as usize) * 4;

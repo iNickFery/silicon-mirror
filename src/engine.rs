@@ -1358,6 +1358,25 @@ fn push_glyph(pb: &mut PathBuilder, ch: char, ox: f32, oy: f32, gw: f32, gh: f32
         ')' => {
             seg(pb, &[(0.28, 0.0), (0.66, 0.25), (0.66, 0.75), (0.28, 1.0)]);
         }
+        '=' => {
+            seg(pb, &[(0.15, 0.36), (0.85, 0.36)]);
+            seg(pb, &[(0.15, 0.64), (0.85, 0.64)]);
+        }
+        '+' => {
+            seg(pb, &[(0.15, 0.5), (0.85, 0.5)]);
+            seg(pb, &[(0.5, 0.16), (0.5, 0.84)]);
+        }
+        '%' => {
+            seg(pb, &[(0.12, 0.96), (0.88, 0.04)]);
+            seg(pb, &[(0.14, 0.12), (0.32, 0.12), (0.32, 0.28), (0.14, 0.28), (0.14, 0.12)]);
+            seg(pb, &[(0.68, 0.72), (0.86, 0.72), (0.86, 0.88), (0.68, 0.88), (0.68, 0.72)]);
+        }
+        ',' => {
+            seg(pb, &[(0.56, 0.86), (0.42, 1.08)]);
+        }
+        '\'' => {
+            seg(pb, &[(0.52, 0.0), (0.46, 0.24)]);
+        }
         _ => {}
     }
 }
@@ -1585,4 +1604,92 @@ pub fn draw_text_centered(
         ..Stroke::default()
     };
     pixmap.stroke_path(&path, &paint, &stroke, tf, None);
+}
+
+pub fn draw_arrow(
+    pixmap: &mut Pixmap,
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    width: f32,
+    head_len: f32,
+    rgb: (u8, u8, u8),
+    alpha: f32,
+    tf: Transform,
+) {
+    if alpha <= 0.003 {
+        return;
+    }
+    let dx = x2 - x1;
+    let dy = y2 - y1;
+    let len = dx.hypot(dy);
+    if len < 2.0 {
+        return;
+    }
+    draw_line(pixmap, x1, y1, x2, y2, width, rgb, alpha, true, tf);
+    let ux = dx / len;
+    let uy = dy / len;
+    let px = -uy;
+    let py = ux;
+    let wing = head_len * 0.52;
+    let bx = x2 - ux * head_len;
+    let by = y2 - uy * head_len;
+    draw_line(pixmap, x2, y2, bx + px * wing, by + py * wing, width, rgb, alpha, true, tf);
+    draw_line(pixmap, x2, y2, bx - px * wing, by - py * wing, width, rgb, alpha, true, tf);
+}
+
+pub fn draw_act_card(
+    pixmap: &mut Pixmap,
+    act_tag: &str,
+    title: &str,
+    local_sec: f32,
+    rgb: (u8, u8, u8),
+) {
+    let fade = smoothstep(0.15, 0.9, local_sec) * (1.0 - smoothstep(3.2, 4.3, local_sec));
+    if fade <= 0.005 {
+        return;
+    }
+    let sx = pixmap.width() as f32 / VIRTUAL_W;
+    let sy = pixmap.height() as f32 / VIRTUAL_H;
+    let stf = Transform::from_scale(sx, sy);
+
+    let line_half = 240.0 * ease_out_expo(sub_t(local_sec, 0.15, 1.5)) * fade;
+    draw_line(
+        pixmap,
+        CX - line_half,
+        CY,
+        CX + line_half,
+        CY,
+        1.6,
+        rgb,
+        fade * 0.65,
+        true,
+        stf,
+    );
+    draw_anamorphic_flare(pixmap, CX, CY, 320.0 * fade, 2.2, rgb, fade * 0.45, stf);
+    draw_text_centered(
+        pixmap,
+        act_tag,
+        CX,
+        CY - 34.0,
+        13.0,
+        5.5,
+        1.5,
+        rgb,
+        fade * 0.82,
+        stf,
+    );
+    draw_text_centered(
+        pixmap,
+        title,
+        CX,
+        CY + 38.0,
+        24.0,
+        8.5,
+        2.1,
+        WHITE,
+        fade * 0.96,
+        stf,
+    );
 }

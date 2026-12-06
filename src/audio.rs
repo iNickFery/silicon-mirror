@@ -44,7 +44,7 @@ fn pan_gains(pan: f32) -> (f32, f32) {
 
 #[inline]
 fn impact_sub(dt: f32, f_start: f32, f_end: f32, decay: f32) -> f32 {
-    if dt < 0.0 || dt > 3.5 {
+    if dt < 0.0 || dt > 3.8 {
         return 0.0;
     }
     let k = 8.5;
@@ -78,20 +78,30 @@ fn synth_sample(t: f32) -> (f32, f32) {
     let mut left = 0.0f32;
     let mut right = 0.0f32;
 
-    // 1. Continuous deep ambient pad bed across all 6 scenes
-    let w1 = bell_window(t, 0.4, 2.2, 10.5, 13.5);
+    // 1. Ambient Pads across all 7 Acts (0..540s)
+    // Cold Open (0..35s): tense dark drone
+    let w0 = bell_window(t, 0.5, 3.0, 32.0, 35.5);
+    if w0 > 0.001 {
+        let swell = 0.65 + 0.35 * smoothstep(8.0, 20.0, t);
+        let l = soft_pad_voice(t, 55.0, 0.0025) * 0.20 + soft_pad_voice(t, 146.83, 0.003) * 0.12;
+        let r = soft_pad_voice(t + 0.2, 55.0, 0.0025) * 0.20 + soft_pad_voice(t, 220.0, 0.003) * 0.10;
+        left += l * w0 * swell;
+        right += r * w0 * swell;
+    }
+
+    // Act I (35..105s)
+    let w1 = bell_window(t, 34.0, 3.5, 102.0, 106.5);
     if w1 > 0.001 {
-        let l = soft_pad_voice(t, 73.42, 0.0025) * 0.22
-            + soft_pad_voice(t + 0.3, 146.83, 0.003) * 0.15;
-        let r = soft_pad_voice(t + 0.15, 73.42, 0.0028) * 0.22
-            + soft_pad_voice(t, 220.0, 0.0035) * 0.12;
+        let l = soft_pad_voice(t, 73.42, 0.0025) * 0.22 + soft_pad_voice(t + 0.3, 146.83, 0.003) * 0.15;
+        let r = soft_pad_voice(t + 0.15, 73.42, 0.0028) * 0.22 + soft_pad_voice(t, 220.0, 0.0035) * 0.12;
         left += l * w1;
         right += r * w1;
     }
 
-    let w2 = bell_window(t, 10.5, 2.5, 25.5, 28.5);
+    // Act II (105..190s): Warm Dm9 expansive pad
+    let w2 = bell_window(t, 103.5, 4.0, 186.5, 191.5);
     if w2 > 0.001 {
-        let swell = 0.75 + 0.25 * (t * 0.45).sin();
+        let swell = 0.75 + 0.25 * (t * 0.35).sin();
         let l = (soft_pad_voice(t, 73.42, 0.003)
             + soft_pad_voice(t, 174.61, 0.004) * 0.55
             + soft_pad_voice(t, 261.63, 0.003) * 0.35)
@@ -104,62 +114,66 @@ fn synth_sample(t: f32) -> (f32, f32) {
         right += r * w2 * swell;
     }
 
-    let w3 = bell_window(t, 26.0, 2.0, 43.5, 46.0);
+    // Act III (190..285s): Tension -> Grokking D major lift
+    let w3 = bell_window(t, 188.5, 3.5, 282.0, 286.5);
     if w3 > 0.001 {
-        let tension = smoothstep(27.0, 44.5, t);
-        let root = if t < 34.15 {
+        let grok = smoothstep(257.5, 263.0, t);
+        let root = if t < 223.0 {
             65.41
-        } else if t < 39.2 {
+        } else if t < 258.0 {
             58.27
         } else {
             73.42
         };
-        let l = (soft_pad_voice(t, root, 0.003)
-            + soft_pad_voice(t, root * 2.5, 0.004) * (0.35 + 0.3 * tension))
-            * 0.17;
+        let third = if grok > 0.3 { 185.00 } else { root * 2.5 };
+        let l = (soft_pad_voice(t, root, 0.003) + soft_pad_voice(t, third, 0.004) * 0.45) * 0.17;
         let r = (soft_pad_voice(t + 0.08, root * 1.5, 0.0032)
-            + soft_pad_voice(t, root * 3.0, 0.004) * (0.35 + 0.35 * tension))
+            + soft_pad_voice(t, root * 3.0, 0.004) * (0.4 + 0.25 * grok))
             * 0.17;
         left += l * w3;
         right += r * w3;
     }
 
-    let w4 = bell_window(t, 44.5, 1.5, 60.8, 62.5);
+    // Act IV (285..365s): Fmaj7 -> Scaling grandeur
+    let w4 = bell_window(t, 284.0, 2.5, 362.5, 366.5);
     if w4 > 0.001 {
-        let charge = smoothstep(56.0, 62.0, t);
+        let charge = smoothstep(345.0, 365.0, t);
         let l = (soft_pad_voice(t, 87.31, 0.003)
             + soft_pad_voice(t, 130.81, 0.004) * 0.6
-            + soft_pad_voice(t, 329.63, 0.005) * (0.28 + 0.3 * charge))
+            + soft_pad_voice(t, 329.63, 0.005) * (0.28 + 0.35 * charge))
             * 0.16;
         let r = (soft_pad_voice(t + 0.12, 87.31, 0.003)
             + soft_pad_voice(t, 220.0, 0.004) * 0.55
-            + soft_pad_voice(t, 392.0, 0.005) * (0.24 + 0.3 * charge))
+            + soft_pad_voice(t, 392.0, 0.005) * (0.24 + 0.35 * charge))
             * 0.16;
         left += l * w4;
         right += r * w4;
     }
 
-    let w5 = bell_window(t, 61.5, 1.2, 76.5, 79.0);
+    // Act V (365..450s): Emergence pad -> ducks during Dark Shadow (405..430s) -> Alignment warmth
+    let w5 = bell_window(t, 364.0, 2.0, 447.0, 452.0);
     if w5 > 0.001 {
-        let galaxy = smoothstep(71.5, 78.0, t);
+        let shadow_duck = 1.0 - bell_window(t, 405.0, 0.4, 427.0, 432.0) * 0.72;
         let l = (soft_pad_voice(t, 73.42, 0.003)
             + soft_pad_voice(t, 146.83, 0.0035) * 0.6
-            + soft_pad_voice(t, 293.66, 0.004) * (0.25 + 0.35 * galaxy))
-            * 0.16;
+            + soft_pad_voice(t, 293.66, 0.004) * 0.32)
+            * 0.16
+            * shadow_duck;
         let r = (soft_pad_voice(t + 0.1, 110.0, 0.003)
             + soft_pad_voice(t, 220.0, 0.0038) * 0.55
-            + soft_pad_voice(t, 440.0, 0.004) * (0.2 + 0.35 * galaxy))
-            * 0.16;
+            + soft_pad_voice(t, 440.0, 0.004) * 0.28)
+            * 0.16
+            * shadow_duck;
         left += l * w5;
         right += r * w5;
     }
 
-    // Scene 6 Picardy major resolution (D major warm glow)
-    let w6 = bell_window(t, 77.5, 1.8, 87.0, 89.3);
+    // Act VI (450..540s): Reflective Dm -> warm D Major Picardy resolution
+    let w6 = bell_window(t, 448.0, 3.0, 533.0, 539.0);
     if w6 > 0.001 {
-        let fuse = smoothstep(81.0, 86.0, t);
+        let fuse = smoothstep(498.0, 520.0, t);
         let l = (soft_pad_voice(t, 73.42, 0.0025)
-            + soft_pad_voice(t, 185.00, 0.003) * (0.3 + 0.45 * fuse)
+            + soft_pad_voice(t, 185.00, 0.003) * (0.2 + 0.55 * fuse)
             + soft_pad_voice(t, 293.66, 0.003) * 0.35)
             * 0.17;
         let r = (soft_pad_voice(t + 0.09, 110.0, 0.0025)
@@ -170,201 +184,213 @@ fn synth_sample(t: f32) -> (f32, f32) {
         right += r * w6;
     }
 
-    // 2. Rhythmic 150 BPM / 75 BPM sub-pulse (t = 28..76s)
-    if t >= 28.0 && t <= 76.5 {
-        let beat_period = 0.4; // 150 BPM
-        let beat_idx = ((t - 28.0) / beat_period).floor() as usize;
-        let beat_dt = (t - 28.0) - beat_idx as f32 * beat_period;
-        let env_pulse = bell_window(t, 28.0, 2.0, 74.0, 76.5);
-        // Duck slightly around error drop
-        let err_duck = 1.0 - bell_window(t, 34.0, 0.15, 34.6, 35.4) * 0.85;
-        let accent = if beat_idx % 2 == 0 { 1.0 } else { 0.48 };
-        let sub_p = impact_sub(beat_dt, 68.0, 38.0, 11.0) * 0.22 * accent * env_pulse * err_duck;
+    // 2. Rhythmic 150 BPM Sub-Pulse (Acts III, IV, V — ducking during Shadow silence)
+    if t >= 198.0 && t <= 445.0 {
+        let beat_period = 0.4;
+        let beat_idx = ((t - 198.0) / beat_period).floor() as usize;
+        let beat_dt = (t - 198.0) - beat_idx as f32 * beat_period;
+        let env_pulse = bell_window(t, 198.0, 3.0, 440.0, 445.0);
+        let shadow_duck = 1.0 - bell_window(t, 405.0, 0.2, 427.0, 431.0) * 0.85;
+        let accent = if beat_idx % 2 == 0 { 1.0 } else { 0.45 };
+        let sub_p = impact_sub(beat_dt, 68.0, 38.0, 11.0) * 0.20 * accent * env_pulse * shadow_duck;
         left += sub_p;
         right += sub_p;
     }
 
-    // 3. Scene 1 SFX: Opening pixel spark + typewriter (0.15..1.8s) + Heartbeat + Split + Laser
-    if t >= 0.05 && t <= 2.2 {
-        if t < 0.8 {
-            let spark = glass_ping(t - 0.05, 1174.66, 3.0) * 0.12;
-            left += spark;
-            right += spark;
-        }
-        if t >= 0.22 && t <= 1.75 {
-            let step_t = 0.085;
-            let idx = ((t - 0.22) / step_t).floor() as usize;
-            let dt = (t - 0.22) - idx as f32 * step_t;
-            let tick = micro_tick(dt, 1480.0 + (idx % 4) as f32 * 160.0) * 0.055;
-            left += tick * 0.9;
-            right += tick * 1.1;
+    // 3. Cold Open SFX (0..35s)
+    if t >= 0.1 && t <= 0.9 {
+        let p = glass_ping(t - 0.1, 1174.66, 2.5) * 0.13;
+        left += p;
+        right += p;
+    }
+    if (t >= 1.0 && t <= 3.45) || (t >= 5.1 && t <= 7.05) || (t >= 22.0 && t <= 24.85) || (t >= 28.0 && t <= 31.25) {
+        let step_t = 0.085;
+        let idx = (t / step_t).floor() as usize;
+        let dt = t - idx as f32 * step_t;
+        let tick = micro_tick(dt, 1420.0 + (idx % 4) as f32 * 180.0) * 0.05;
+        left += tick * 0.9;
+        right += tick * 1.1;
+    }
+    if t >= 8.0 && t <= 20.0 {
+        let p = smoothstep(8.0, 19.8, t);
+        let step_t = 0.14 - p * 0.08;
+        let idx = ((t - 8.0) / 0.08).floor() as usize;
+        let dt = (t - 8.0) - idx as f32 * 0.08;
+        if dt < step_t {
+            let tick = micro_tick(dt, 780.0 + p * 800.0) * 0.045 * (0.4 + 0.6 * p);
+            let (gl, gr) = pan_gains(((idx as f32) * 1.7).sin() * 0.7);
+            left += tick * gl;
+            right += tick * gr;
         }
     }
+    if t >= 19.95 && t <= 23.5 {
+        let boom = impact_sub(t - 19.95, 110.0, 34.0, 2.2) * 0.62;
+        let ping = glass_ping(t - 20.0, 587.33, 1.3) * 0.14;
+        left += boom + ping;
+        right += boom + ping;
+    }
 
-    if t >= 2.0 && t < 7.6 {
+    // 4. Act I SFX (35..105s): Heartbeat + IF/ELSE shatter (71.0s) + Laser scan (91.5..100.5s)
+    if t >= 39.0 && t <= 53.0 {
         let cycle_period = 0.8;
-        let cycle_idx = (t / cycle_period).floor();
-        let local_c = t - cycle_idx * cycle_period;
-        let beat1_dt = local_c - 0.12;
-        let beat2_dt = local_c - 0.272;
-        let fade = smoothstep(2.0, 2.4, t) * (1.0 - smoothstep(6.2, 7.5, t));
-        let hb = (impact_sub(beat1_dt, 72.0, 38.0, 7.5) * 0.50
-            + impact_sub(beat2_dt, 64.0, 36.0, 9.5) * 0.34)
+        let local_c = t - (t / cycle_period).floor() * cycle_period;
+        let fade = smoothstep(39.0, 40.5, t) * (1.0 - smoothstep(50.5, 53.0, t));
+        let hb = (impact_sub(local_c - 0.12, 72.0, 38.0, 7.5) * 0.48
+            + impact_sub(local_c - 0.272, 64.0, 36.0, 9.5) * 0.32)
             * fade;
         left += hb;
         right += hb;
     }
-
-    if t >= 3.0 && t <= 7.0 {
-        let c1 = glass_ping(t - 3.05, 587.33, 1.4) * 0.13;
-        let c2 = glass_ping(t - 3.6, 880.0, 1.2) * 0.10;
-        left += c1 * 0.8 + c2 * 0.3;
-        right += c1 * 0.3 + c2 * 0.8;
+    if t >= 71.0 && t <= 74.5 {
+        let dt = t - 71.0;
+        let boom = impact_sub(dt, 105.0, 32.0, 2.4) * 0.56;
+        let shatter = (dt * 233.08 * TAU).sin() * 0.10 * (-dt * 4.0).exp();
+        left += boom + shatter;
+        right += boom - shatter;
+    }
+    if t >= 91.5 && t <= 100.8 {
+        let scan_p = smoothstep(91.5, 100.5, t);
+        let env = bell_window(t, 91.5, 0.4, 99.8, 100.8);
+        let (gl, gr) = pan_gains(-0.8 + scan_p * 1.6);
+        let beam_freq = 440.0 + scan_p * 240.0;
+        let shimmer = ((t * beam_freq * TAU).sin() * 0.5 + (t * beam_freq * 1.5 * TAU).sin() * 0.25) * 0.10 * env;
+        left += shimmer * gl;
+        right += shimmer * gr;
     }
 
-    if t >= 7.1 && t <= 11.7 {
-        let scan_p = smoothstep(7.2, 11.4, t);
-        let env = bell_window(t, 7.1, 0.3, 11.0, 11.7);
-        let pan = -0.8 + scan_p * 1.6;
-        let (gl, gr) = pan_gains(pan);
-        let beam_freq = 440.0 + scan_p * 220.0;
-        let shimmer = ((t * beam_freq * TAU).sin() * 0.5
-            + (t * beam_freq * 1.5 * TAU).sin() * 0.28
-            + (t * beam_freq * 2.0 * TAU).sin() * 0.14)
-            * 0.10
-            * env;
-        // Quantized scan data ticks
-        let tick_idx = ((t - 7.2) / 0.22).floor() as usize;
-        let tick_dt = (t - 7.2) - tick_idx as f32 * 0.22;
-        let chirp = micro_tick(tick_dt, 980.0 + (tick_idx % 5) as f32 * 180.0) * 0.045 * env;
-        left += (shimmer + chirp) * gl;
-        right += (shimmer + chirp) * gr;
-    }
-
-    // 4. Scene 2 SFX: Modality cards chimes
-    let card_events = [(12.2, 587.33f32), (13.4, 698.46), (14.6, 880.0)];
-    for &(ct, cf) in &card_events {
-        if t >= ct && t <= ct + 3.5 {
-            let p = glass_ping(t - ct, cf, 1.6) * 0.13;
-            let (gl, gr) = pan_gains(-0.45);
+    // 5. Act II SFX (105..190s): Cards + Word Anchors + QUEEN golden chord (177.0s)
+    let act2_pings = [
+        (109.5, 587.33f32, -0.45f32),
+        (112.5, 698.46, -0.45),
+        (115.5, 880.0, -0.45),
+        (147.5, 523.25, -0.25),
+        (150.5, 659.25, 0.25),
+        (153.5, 783.99, -0.2),
+    ];
+    for &(pt, pf, pan) in &act2_pings {
+        if t >= pt && t <= pt + 3.5 {
+            let p = glass_ping(t - pt, pf, 1.5) * 0.12;
+            let (gl, gr) = pan_gains(pan);
             left += p * gl;
             right += p * gr;
         }
     }
+    if t >= 177.0 && t <= 183.0 {
+        let dt = t - 177.0;
+        let chord = glass_ping(dt, 587.33, 0.9) * 0.14
+            + glass_ping(dt, 880.0, 1.0) * 0.12
+            + glass_ping(dt, 1174.66, 1.2) * 0.08
+            + impact_sub(dt, 85.0, 36.7, 2.8) * 0.35;
+        left += chord;
+        right += chord;
+    }
 
-    // 5. Scene 3 SFX: Forward pulses, Coral Error Impact (34.15s), Backprop & Convergence
-    if t >= 31.0 && t <= 34.1 {
-        let step = ((t - 31.0) / 0.38).floor();
-        let dt = (t - 31.0) - step * 0.38;
-        let f = 293.66 * (1.0 + step * 0.08);
-        let p = glass_ping(dt, f, 6.0) * 0.075;
-        let (gl, gr) = pan_gains(-0.6 + (step / 8.0) * 1.2);
-        left += p * gl;
-        right += p * gr;
-    }
-    if t >= 34.15 && t <= 37.5 {
-        let dt = t - 34.15;
-        let boom = impact_sub(dt, 118.0, 32.0, 2.3) * 0.65;
-        let crunch = (dt * 233.08 * TAU).sin() * 0.11 * (-dt * 4.0).exp()
-            + (dt * 246.94 * TAU).sin() * 0.09 * (-dt * 4.5).exp();
-        left += boom + crunch * 0.9;
-        right += boom + crunch * 1.1;
-    }
-    if t >= 35.2 && t <= 39.5 {
-        let bp_notes = [(35.2, 659.25f32), (36.2, 587.33), (37.2, 523.25), (38.2, 440.0)];
-        for &(nt, nf) in &bp_notes {
-            if t >= nt && t <= nt + 2.5 {
-                let p = glass_ping(t - nt, nf, 2.2) * 0.10;
-                left += p * 0.85;
-                right += p * 0.85;
-            }
+    // 6. Act III SFX (190..285s): 3 Error Drops (210.5, 223.0, 234.5s) + Grokking (258.0s) + Flash (285.0s)
+    for &et in &[210.5f32, 223.0, 234.5] {
+        if t >= et && t <= et + 3.2 {
+            let dt = t - et;
+            let boom = impact_sub(dt, 115.0, 32.0, 2.4) * 0.62;
+            let crunch = (dt * 233.08 * TAU).sin() * 0.11 * (-dt * 4.0).exp();
+            left += boom + crunch;
+            right += boom - crunch;
         }
     }
-    if t >= 39.2 && t <= 44.9 {
-        let tl_t = t - 39.2;
-        let phase_val = tl_t * 1.1 + tl_t * tl_t * 0.22;
+    if t >= 242.0 && t <= 258.0 {
+        let tl_t = t - 242.0;
+        let phase_val = tl_t * 1.1 + tl_t * tl_t * 0.05;
         let frac = phase_val.fract();
         let cycle = phase_val.floor() as usize;
         let arp = [440.0f32, 523.25, 587.33, 659.25, 880.0];
-        let freq = arp[cycle % arp.len()];
-        let note_dt = frac * 0.35;
-        let p = glass_ping(note_dt, freq, 8.5) * 0.09 * smoothstep(39.2, 40.0, t);
-        let pan = (cycle as f32 * 0.9).sin() * 0.55;
-        let (gl, gr) = pan_gains(pan);
+        let p = glass_ping(frac * 0.35, arp[cycle % arp.len()], 8.0) * 0.085;
+        let (gl, gr) = pan_gains((cycle as f32 * 0.9).sin() * 0.55);
         left += p * gl;
         right += p * gr;
     }
-    if t >= 44.95 && t <= 48.0 {
-        let dt = t - 44.95;
-        let hit = impact_sub(dt, 92.0, 40.0, 3.0) * 0.45
-            + glass_ping(dt, 587.33, 1.3) * 0.15
-            + glass_ping(dt, 880.0, 1.4) * 0.12;
+    if t >= 258.0 && t <= 264.0 {
+        let dt = t - 258.0;
+        let grok_hit = impact_sub(dt, 110.0, 36.7, 2.0) * 0.58
+            + glass_ping(dt, 587.33, 0.9) * 0.15
+            + glass_ping(dt, 739.99, 1.0) * 0.12
+            + glass_ping(dt, 880.0, 1.1) * 0.12;
+        left += grok_hit;
+        right += grok_hit;
+    }
+    if t >= 284.95 && t <= 288.5 {
+        let dt = t - 284.95;
+        let hit = impact_sub(dt, 96.0, 40.0, 2.8) * 0.48 + glass_ping(dt, 880.0, 1.3) * 0.14;
         left += hit;
         right += hit;
     }
 
-    // 6. Scene 4 SFX: Attention chimes + Orbital riser -> 62.0s Singularity burst
-    let attn_bells = [(49.2, 659.25f32), (53.4, 783.99), (55.4, 880.0)];
-    for &(at, af) in &attn_bells {
+    // 7. Act IV SFX (285..365s): Disambiguation bells + Scaling riser -> 365s Singularity Boom
+    for &(at, af) in &[(294.0f32, 659.25f32), (313.5, 783.99), (338.0, 880.0)] {
         if t >= at && t <= at + 3.0 {
-            let p = glass_ping(t - at, af, 1.5) * 0.13;
-            left += p * 0.7;
-            right += p * 0.9;
+            let p = glass_ping(t - at, af, 1.5) * 0.12;
+            left += p * 0.75;
+            right += p * 0.95;
         }
     }
-    if t >= 57.0 && t <= 62.0 {
-        let r_p = smoothstep(57.0, 62.0, t);
-        let dt = t - 57.0;
+    if t >= 345.0 && t <= 365.0 {
+        let r_p = smoothstep(345.0, 365.0, t);
+        let dt = t - 345.0;
         let f_riser = 110.0 + r_p * r_p * 330.0;
         let phase = TAU * (110.0 * dt + 330.0 * dt * r_p * r_p / 3.0);
         let riser = phase.sin() * 0.13 * r_p;
         left += riser + (t * f_riser * 1.5 * TAU).sin() * 0.035 * r_p;
         right += riser + (t * f_riser * 1.505 * TAU).sin() * 0.035 * r_p;
     }
-    if t >= 62.0 && t <= 65.5 {
-        let dt = t - 62.0;
-        let boom = impact_sub(dt, 110.0, 36.7, 2.2) * 0.60;
-        let shimmer = glass_ping(dt, 587.33, 1.1) * 0.15 + glass_ping(dt, 1174.66, 1.5) * 0.08;
+    if t >= 365.0 && t <= 369.0 {
+        let dt = t - 365.0;
+        let boom = impact_sub(dt, 115.0, 36.7, 2.0) * 0.65;
+        let shimmer = glass_ping(dt, 587.33, 1.0) * 0.16 + glass_ping(dt, 1174.66, 1.4) * 0.09;
         left += boom + shimmer * 0.9;
         right += boom + shimmer * 1.1;
     }
 
-    // 7. Scene 5 SFX: Creation arpeggio + Code cursor chirps
-    if t >= 63.0 && t <= 74.5 {
-        let idx = ((t - 63.0) / 0.45).floor() as usize;
-        let dt = (t - 63.0) - idx as f32 * 0.45;
+    // 8. Act V SFX (365..450s): Creation arp + Dark Shadow Glitch (405..428s) + Alignment (428s)
+    if t >= 369.0 && t <= 405.0 {
+        let idx = ((t - 369.0) / 0.45).floor() as usize;
+        let dt = (t - 369.0) - idx as f32 * 0.45;
         let notes = [587.33f32, 659.25, 880.0, 1046.5, 880.0, 783.99];
-        let freq = notes[idx % notes.len()];
-        let fade = bell_window(t, 63.0, 0.8, 72.0, 74.5);
-        let p = glass_ping(dt, freq, 4.2) * 0.085 * fade;
-        let pan = ((idx % 3) as f32 - 1.0) * 0.55;
-        let (gl, gr) = pan_gains(pan);
+        let fade = bell_window(t, 369.0, 1.0, 403.0, 405.0);
+        let p = glass_ping(dt, notes[idx % notes.len()], 4.2) * 0.08 * fade;
+        let (gl, gr) = pan_gains(((idx % 3) as f32 - 1.0) * 0.55);
         left += p * gl;
         right += p * gr;
-
-        // Soft cursor ticks synced to code panel
-        if t <= 72.0 {
-            let row_idx = ((t - 63.0) / 0.208).floor() as usize;
-            let row_dt = (t - 63.0) - row_idx as f32 * 0.208;
-            let chirp = micro_tick(row_dt, 1320.0 + (row_idx % 3) as f32 * 220.0) * 0.032 * fade;
-            left += chirp * 0.85;
-            right += chirp * 0.35;
-        }
+    }
+    if t >= 405.0 && t <= 429.0 {
+        let shadow_env = bell_window(t, 405.0, 0.15, 425.0, 429.0);
+        let dt = t - 405.0;
+        let slam = impact_sub(dt, 130.0, 29.0, 2.5) * 0.62;
+        // Tense low dissonant tritone pulse
+        let buzz = ((t * 58.27 * TAU).sin() + (t * 82.41 * TAU).sin() * 0.65) * 0.11 * shadow_env;
+        let glitch_tick = if (t * 7.3).fract() < 0.08 {
+            ((t * 1640.0 * TAU).sin()) * 0.07 * shadow_env
+        } else {
+            0.0
+        };
+        left += slam + buzz + glitch_tick;
+        right += slam + buzz - glitch_tick;
+    }
+    if t >= 427.0 && t <= 433.0 {
+        let p = glass_ping(t - 427.0, 587.33, 1.1) * 0.14 + glass_ping(t - 427.2, 880.0, 1.2) * 0.11;
+        left += p;
+        right += p;
     }
 
-    // 8. Scene 6 SFX: Dual voices converging + final calm heartbeat
-    if t >= 78.5 && t <= 87.5 {
-        let fuse = smoothstep(82.5, 86.2, t);
-        let env = bell_window(t, 78.5, 1.2, 85.8, 87.5);
+    // 9. Act VI SFX (450..540s): Dual voices + mirror flow chimes + final heartbeat
+    if t >= 464.0 && t <= 515.0 {
+        let fuse = smoothstep(498.0, 514.0, t);
+        let env = bell_window(t, 464.0, 2.0, 510.0, 515.0);
         let (cl, cr) = pan_gains(-0.75 * (1.0 - fuse));
         let (al, ar) = pan_gains(0.75 * (1.0 - fuse));
-        let cyan_v = ((t * 329.63 * TAU).sin() + 0.25 * (t * 659.25 * TAU).sin()) * 0.075 * env;
-        let amber_v = ((t * 440.0 * TAU).sin() + 0.25 * (t * 880.0 * TAU).sin()) * 0.065 * env;
+        let cyan_v = ((t * 329.63 * TAU).sin() + 0.25 * (t * 659.25 * TAU).sin()) * 0.07 * env;
+        let amber_v = ((t * 440.0 * TAU).sin() + 0.25 * (t * 880.0 * TAU).sin()) * 0.06 * env;
         left += cyan_v * cl + amber_v * al;
         right += cyan_v * cr + amber_v * ar;
     }
-    if t >= 86.2 && t <= 89.0 {
-        let hb = impact_sub(t - 86.2, 64.0, 36.7, 3.2) * 0.45;
+    if t >= 522.0 && t <= 526.0 {
+        let hb = impact_sub(t - 522.0, 64.0, 36.7, 3.0) * 0.45;
         left += hb;
         right += hb;
     }
@@ -431,7 +457,6 @@ impl Allpass {
 }
 
 fn apply_reverb_and_delay(dry: &[(f32, f32)], duration_secs: f32) -> Vec<(i16, i16)> {
-    // Schroeder reverb + subtle stereo ping-pong delay
     let mut comb_l = [
         Comb::new(1557, 0.81, 0.24),
         Comb::new(1617, 0.80, 0.26),
@@ -479,7 +504,6 @@ fn apply_reverb_and_delay(dry: &[(f32, f32)], duration_secs: f32) -> Vec<(i16, i
             wet_r = ap.process(wet_r);
         }
 
-        // Cross-coupled stereo delay
         let tap_l = delay_l[dl_idx];
         let tap_r = delay_r[dr_idx];
         delay_l[dl_idx] = dl + tap_r * 0.32;
@@ -493,7 +517,7 @@ fn apply_reverb_and_delay(dry: &[(f32, f32)], duration_secs: f32) -> Vec<(i16, i
             dr_idx = 0;
         }
 
-        let master = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(duration_secs - 0.85, duration_secs, t));
+        let master = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(duration_secs - 2.2, duration_secs, t));
         let mix_l = (dl * 0.84 + wet_l * 0.30 + tap_l * 0.14) * master;
         let mix_r = (dr * 0.84 + wet_r * 0.30 + tap_r * 0.14) * master;
 
