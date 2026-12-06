@@ -1,0 +1,149 @@
+name: Render Silicon Mirror (90s Parallel Pipeline)
+
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: "کیفیت و رزولوشن خروجی"
+        required: true
+        default: "fullhd"
+        type: choice
+        options:
+          - preview
+          - fullhd
+          - uhd4k
+      crf:
+        description: "کیفیت انکود x264 (عدد کمتر = کیفیت بالاتر، پیشنهاد: 16 تا 18)"
+        required: true
+        default: "16"
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies (Ubuntu 26.04)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential curl ca-certificates pkg-config
+
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Upload compiled binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: silicon-mirror-bin
+          path: target/release/silicon-mirror
+          retention-days: 1
+
+  render:
+    needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    strategy:
+      fail-fast: true
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Install FFmpeg (Ubuntu 26.04)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Download compiled binary
+        uses: actions/download-artifact@v4
+        with:
+          name: silicon-mirror-bin
+          path: .
+
+      - name: Render chunk ${{ matrix.chunk }} / 6
+        run: |
+          chmod +x ./silicon-mirror
+          PRESET="${{ inputs.preset || 'fullhd' }}"
+          CRF="${{ inputs.crf || '16' }}"
+
+          case "$PRESET" in
+            preview)
+              WIDTH=960; HEIGHT=540; FPS=30 ;;
+            uhd4k)
+              WIDTH=3840; HEIGHT=2160; FPS=60 ;;
+            *)
+              WIDTH=1920; HEIGHT=1080; FPS=60 ;;
+          esac
+
+          ./silicon-mirror \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --fps "$FPS" \
+            --crf "$CRF" \
+            --chunk "${{ matrix.chunk }}" \
+            --total-chunks 6 \
+            --output "part_${{ matrix.chunk }}.mp4"
+
+      - name: Upload rendered segment
+        uses: actions/upload-artifact@v4
+        with:
+          name: segment-${{ matrix.chunk }}
+          path: part_${{ matrix.chunk }}.mp4
+          retention-days: 1
+
+  merge:
+    needs: render
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install FFmpeg (Ubuntu 26.04)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Download compiled binary
+        uses: actions/download-artifact@v4
+        with:
+          name: silicon-mirror-bin
+          path: .
+
+      - name: Download all video segments
+        uses: actions/download-artifact@v4
+        with:
+          pattern: segment-*
+          merge-multiple: true
+          path: segments
+
+      - name: Synthesize soundtrack & merge final video
+        run: |
+          chmod +x ./silicon-mirror
+          ./silicon-mirror --audio-only --output soundtrack.wav
+
+          cd segments
+          for i in 0 1 2 3 4 5; do
+            echo "file 'part_${i}.mp4'" >> concat.txt
+          done
+          ffmpeg -y -f concat -safe 0 -i concat.txt -i ../soundtrack.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart ../silicon_mirror_90s.mp4
+          ls -lh ../silicon_mirror_90s.mp4
+
+      - name: Upload final 90s animation
+        uses: actions/upload-artifact@v4
+        with:
+          name: silicon-mirror-final-${{ inputs.preset || 'fullhd' }}
+          path: silicon_mirror_90s.mp4
+          retention-days: 14
