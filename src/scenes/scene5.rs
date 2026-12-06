@@ -1,5 +1,5 @@
 use crate::engine::*;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 use tiny_skia::{BlendMode, LineCap, Paint, PathBuilder, Pixmap, Stroke};
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
@@ -58,14 +58,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     if panels_alpha > 0.01 {
         draw_text_centered(
             pixmap,
-            "05 // EMERGENCE",
+            "05 // GENERATIVE CREATION",
             CX,
-            92.0,
+            84.0,
             15.0,
             5.0,
             1.6,
             WHITE,
-            panels_alpha * 0.58,
+            panels_alpha * 0.72,
             tf,
         );
 
@@ -125,12 +125,12 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 pixmap,
                 panel_titles[idx],
                 pcx,
-                py_top + slide_y + panel_h + 28.0,
-                12.0,
-                4.5,
-                1.4,
+                py_top + slide_y + panel_h + 30.0,
+                14.0,
+                5.0,
+                1.6,
                 panel_cols[idx],
-                pa * 0.72,
+                pa * 0.85,
                 tf,
             );
 
@@ -152,7 +152,6 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                             continue;
                         }
 
-                        // Gutter dot
                         draw_solid_circle(
                             pixmap,
                             gutter_x,
@@ -265,11 +264,13 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                         let u = n as f32 / (nodes - 1) as f32;
                         let y = lerp(cy_panel - 255.0, cy_panel + 255.0, u);
                         let phase = u * TAU * 1.65 - time * 2.4;
-                        let amp = 135.0 * (0.65 + 0.35 * (u * std::f32::consts::PI).sin());
+                        let amp = 135.0 * (0.65 + 0.35 * (u * PI).sin());
 
                         let x1 = pcx + phase.sin() * amp;
                         let x2 = pcx - phase.sin() * amp;
                         let depth = phase.cos();
+                        let s1 = 1.0 + depth * 0.38;
+                        let s2 = 1.0 - depth * 0.38;
 
                         draw_line(
                             pixmap,
@@ -283,43 +284,28 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                             true,
                             tf,
                         );
-                        // Draw back node before front node for 3D depth sorting
                         if depth < 0.0 {
-                            draw_luminous_node(
-                                pixmap,
-                                x1,
-                                y,
-                                4.5 + depth * 2.2,
-                                CYAN,
-                                pa * 0.55,
-                                tf,
-                            );
-                            draw_luminous_node(
+                            draw_bokeh_node(pixmap, x1, y, 4.8, s1, CYAN, pa * 0.58, tf);
+                            draw_bokeh_node(
                                 pixmap,
                                 x2,
                                 y,
-                                4.5 - depth * 2.2,
+                                5.2,
+                                s2,
                                 AMBER,
-                                pa * (0.65 + 0.35 * (-depth)),
+                                pa * (0.68 + 0.32 * (-depth)),
                                 tf,
                             );
                         } else {
-                            draw_luminous_node(
-                                pixmap,
-                                x2,
-                                y,
-                                4.5 - depth * 2.2,
-                                AMBER,
-                                pa * 0.55,
-                                tf,
-                            );
-                            draw_luminous_node(
+                            draw_bokeh_node(pixmap, x2, y, 4.8, s2, AMBER, pa * 0.58, tf);
+                            draw_bokeh_node(
                                 pixmap,
                                 x1,
                                 y,
-                                4.5 + depth * 2.2,
+                                5.2,
+                                s1,
                                 CYAN,
-                                pa * (0.65 + 0.35 * depth),
+                                pa * (0.68 + 0.32 * depth),
                                 tf,
                             );
                         }
@@ -332,6 +318,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     if galaxy_p > 0.01 {
         let count = 260usize;
         let golden_angle = 2.3999632;
+        let curl_amp = (galaxy_p * PI).sin() * 28.0;
 
         draw_glow_circle(pixmap, CX, CY, 340.0 * galaxy_p, PURPLE, 0.32 * galaxy_p, tf);
         draw_glow_circle(pixmap, CX, CY, 160.0 * galaxy_p, CYAN, 0.42 * galaxy_p, tf);
@@ -340,8 +327,11 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             let fi = i as f32;
             let a = fi * golden_angle + time * 0.25;
             let r = (fi + 1.0).sqrt() * 44.0 * lerp(1.5, 1.0, galaxy_p);
-            let gx = CX + a.cos() * r;
-            let gy = CY + a.sin() * r * 0.86;
+            let base_x = CX + a.cos() * r;
+            let base_y = CY + a.sin() * r * 0.86;
+            let (fx, fy) = curl_flow(base_x, base_y, time);
+            let gx = base_x + fx * curl_amp;
+            let gy = base_y + fy * curl_amp;
 
             let col = match i % 3 {
                 0 => CYAN,
@@ -349,22 +339,28 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 _ => PURPLE,
             };
             let pr = lerp(2.2, 5.2, 1.0 - fi / count as f32);
-            draw_luminous_node(pixmap, gx, gy, pr, col, galaxy_p * 0.9, tf);
+            let bokeh_s = 0.82 + 0.36 * (a.sin());
+            draw_bokeh_node(pixmap, gx, gy, pr, bokeh_s, col, galaxy_p * 0.9, tf);
 
             if i >= 13 && i % 2 == 0 {
                 let fi_prev = (i - 13) as f32;
                 let a2 = fi_prev * golden_angle + time * 0.25;
                 let r2 = (fi_prev + 1.0).sqrt() * 44.0 * lerp(1.5, 1.0, galaxy_p);
-                let px2 = CX + a2.cos() * r2;
-                let py2 = CY + a2.sin() * r2 * 0.86;
+                let bx2 = CX + a2.cos() * r2;
+                let by2 = CY + a2.sin() * r2 * 0.86;
+                let (fx2, fy2) = curl_flow(bx2, by2, time);
+                let px2 = bx2 + fx2 * curl_amp;
+                let py2 = by2 + fy2 * curl_amp;
                 draw_line(pixmap, gx, gy, px2, py2, 1.1, col, galaxy_p * 0.22, true, tf);
             }
         }
     }
 
+    let cap_a = smoothstep(1.0, 2.0, sec) * (1.0 - smoothstep(14.5, 15.6, sec));
+    draw_scene_caption(pixmap, "ACT V : GENERATIVE CREATION", cap_a, WHITE);
+
     draw_vignette(pixmap, 0.45);
 
-    // Seamless catch from Scene 4's supernova flash
     let intro_flash = 1.0 - smoothstep(0.0, 0.72, sec);
     if intro_flash > 0.005 {
         draw_screen_overlay(pixmap, lerp_rgb(CYAN, WHITE, intro_flash), intro_flash, true);

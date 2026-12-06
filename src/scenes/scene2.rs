@@ -1,5 +1,5 @@
 use crate::engine::*;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 use tiny_skia::{BlendMode, LineCap, Paint, PathBuilder, Pixmap, Stroke};
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
@@ -21,7 +21,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     let icons_master = smoothstep(0.0, 0.8, sec) * (1.0 - dissolve_all);
 
     if icons_master > 0.01 {
-        // 1) Audio wave card
+        // 1) Sound wave card
         let audio_in = ease_out_expo(sub_t(sec, 0.2, 1.4));
         let audio_y = 290.0;
         let a_alpha = audio_in * icons_master;
@@ -33,7 +33,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             136.0,
             18.0,
             BG_MID,
-            a_alpha * 0.35,
+            a_alpha * 0.38,
             false,
             tf,
         );
@@ -46,7 +46,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             18.0,
             1.8,
             CYAN,
-            a_alpha * 0.45,
+            a_alpha * 0.48,
             true,
             tf,
         );
@@ -64,14 +64,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         );
         draw_text_centered(
             pixmap,
-            "AUDIO",
+            "SOUND",
             left_x,
-            audio_y + 88.0,
-            11.0,
+            audio_y + 92.0,
+            12.0,
             4.5,
-            1.3,
+            1.4,
             CYAN,
-            a_alpha * 0.65,
+            a_alpha * 0.82,
             tf,
         );
 
@@ -81,7 +81,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             for i in 0..=steps {
                 let u = i as f32 / steps as f32;
                 let wx = lerp(left_x - 108.0, left_x + 108.0, u);
-                let env = (u * std::f32::consts::PI).sin();
+                let env = (u * PI).sin();
                 let freq = if wave_layer == 0 { 16.0 } else { 27.0 };
                 let amp = if wave_layer == 0 { 36.0 } else { 20.0 };
                 let wy = audio_y + (u * freq + time * 6.5 + wave_layer as f32).sin() * amp * env;
@@ -108,7 +108,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             }
         }
 
-        // 2) 3x3 Image pixel grid card
+        // 2) Image pixel matrix card
         let img_in = ease_out_expo(sub_t(sec, 1.4, 2.7));
         let img_y = 540.0;
         let i_alpha = img_in * icons_master;
@@ -120,7 +120,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             136.0,
             18.0,
             BG_MID,
-            i_alpha * 0.35,
+            i_alpha * 0.38,
             false,
             tf,
         );
@@ -133,7 +133,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             18.0,
             1.8,
             PURPLE,
-            i_alpha * 0.45,
+            i_alpha * 0.48,
             true,
             tf,
         );
@@ -151,14 +151,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         );
         draw_text_centered(
             pixmap,
-            "VISION",
+            "IMAGE",
             left_x,
-            img_y + 88.0,
-            11.0,
+            img_y + 92.0,
+            12.0,
             4.5,
-            1.3,
+            1.4,
             PURPLE,
-            i_alpha * 0.65,
+            i_alpha * 0.82,
             tf,
         );
 
@@ -203,7 +203,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             136.0,
             18.0,
             BG_MID,
-            t_alpha * 0.35,
+            t_alpha * 0.38,
             false,
             tf,
         );
@@ -216,7 +216,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             18.0,
             1.8,
             AMBER,
-            t_alpha * 0.45,
+            t_alpha * 0.48,
             true,
             tf,
         );
@@ -236,12 +236,12 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             pixmap,
             "TEXT",
             left_x,
-            txt_y + 88.0,
-            11.0,
+            txt_y + 92.0,
+            12.0,
             4.5,
-            1.3,
+            1.4,
             AMBER,
-            t_alpha * 0.65,
+            t_alpha * 0.82,
             tf,
         );
 
@@ -267,6 +267,23 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 tf,
             );
         }
+
+        // Clear conceptual bridge label: ENCODING -> 3D VECTORS
+        let enc_a = smoothstep(3.8, 4.8, sec) * icons_master;
+        if enc_a > 0.01 {
+            draw_text_centered(
+                pixmap,
+                "ENCODE -> VECTORS",
+                left_x + 260.0,
+                CY - 32.0,
+                13.0,
+                4.0,
+                1.4,
+                WHITE,
+                enc_a * 0.78,
+                tf,
+            );
+        }
     }
 
     let space_in = ease_out_cubic(sub_t(sec, 7.2, 10.2));
@@ -276,7 +293,6 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     let cam_dist = 980.0;
 
     if space_in > 0.01 {
-        // 3D wireframe bounding cube for clear spatial depth
         let b = 275.0 * space_in;
         let corners = [
             (-b, -b, -b),
@@ -316,7 +332,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 proj_c[b_idx].1,
                 1.0,
                 PURPLE,
-                0.15 * space_in * depth_fade,
+                0.16 * space_in * depth_fade,
                 true,
                 tf,
             );
@@ -360,14 +376,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         }
     }
 
-    let clusters: [((f32, f32, f32), (u8, u8, u8), f32); 3] = [
-        ((-175.0, -110.0, 90.0), CYAN, 290.0),
-        ((185.0, 15.0, -110.0), PURPLE, 540.0),
-        ((-20.0, 145.0, 130.0), AMBER, 790.0),
+    let clusters: [((f32, f32, f32), (u8, u8, u8), f32, &str); 3] = [
+        ((-175.0, -110.0, 90.0), CYAN, 290.0, "AUDIO"),
+        ((185.0, 15.0, -110.0), PURPLE, 540.0, "VISION"),
+        ((-20.0, 145.0, 130.0), AMBER, 790.0, "LANGUAGE"),
     ];
 
     if space_in > 0.05 {
-        for &(center3d, col, _) in &clusters {
+        for &(center3d, col, _, label) in &clusters {
             let (cx_p, cy_p, sc) = project_3d(
                 center3d.0,
                 center3d.1,
@@ -377,18 +393,30 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 fov,
                 cam_dist,
             );
-            draw_glow_circle(pixmap, cx_p, cy_p, 130.0 * sc, col, 0.18 * space_in, tf);
+            draw_glow_circle(pixmap, cx_p, cy_p, 135.0 * sc, col, 0.20 * space_in, tf);
+            draw_text_centered(
+                pixmap,
+                label,
+                cx_p,
+                cy_p - 108.0 * sc,
+                11.5 * sc.clamp(0.8, 1.15),
+                3.5,
+                1.4,
+                col,
+                space_in * 0.75,
+                tf,
+            );
         }
         draw_text_centered(
             pixmap,
-            "02 // LATENT SPACE",
-            VIRTUAL_W - 250.0,
-            92.0,
+            "02 // 3D MEANING SPACE",
+            VIRTUAL_W - 260.0,
+            82.0,
             14.0,
             4.5,
             1.5,
             CYAN,
-            space_in * 0.55,
+            space_in * 0.65,
             tf,
         );
     }
@@ -399,7 +427,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
 
     for i in 0..total_pts {
         let cluster_idx = i % 3;
-        let (center3d, col, src_y) = clusters[cluster_idx];
+        let (center3d, col, src_y, _) = clusters[cluster_idx];
         let s = i as u32 * 37 + 101;
 
         let theta = hash_f32(s) * TAU;
@@ -426,15 +454,22 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             dest_y + hash_signed(s + 8) * 70.0,
         );
 
-        let (px, py) = eval_cubic((origin_x, origin_y), ctrl1, ctrl2, (dest_x, dest_y), travel_p);
+        let eval_with_curl = |tp: f32| -> (f32, f32) {
+            let (bx, by) = eval_cubic((origin_x, origin_y), ctrl1, ctrl2, (dest_x, dest_y), tp);
+            let (fx, fy) = curl_flow(bx, by, time);
+            let swirl = (tp * PI).sin() * 58.0;
+            (bx + fx * swirl, by + fy * swirl)
+        };
+
+        let (px, py) = eval_with_curl(travel_p);
         let vis = smoothstep(start_delay - 0.15, start_delay + 0.35, sec);
 
         if travel_p > 0.03 && travel_p < 0.96 && vis > 0.05 {
             for seg in 1..=3 {
                 let t_a = (travel_p - (seg - 1) as f32 * 0.032).max(0.0);
                 let t_b = (travel_p - seg as f32 * 0.032).max(0.0);
-                let pa = eval_cubic((origin_x, origin_y), ctrl1, ctrl2, (dest_x, dest_y), t_a);
-                let pb = eval_cubic((origin_x, origin_y), ctrl1, ctrl2, (dest_x, dest_y), t_b);
+                let pa = eval_with_curl(t_a);
+                let pb = eval_with_curl(t_b);
                 let tail_fade = 1.0 - (seg as f32 - 1.0) * 0.3;
                 draw_line(
                     pixmap,
@@ -490,8 +525,11 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     for &(px, py, scale, col, vis, _) in &screen_pts {
         let r = (3.4 * scale).clamp(1.8, 6.2);
         let alpha = (0.35 + 0.65 * scale.clamp(0.4, 1.25)).min(1.0) * vis;
-        draw_luminous_node(pixmap, px, py, r, col, alpha, tf);
+        draw_bokeh_node(pixmap, px, py, r, scale, col, alpha, tf);
     }
+
+    let cap_a = smoothstep(0.8, 1.8, sec) * (1.0 - smoothstep(13.8, 14.8, sec));
+    draw_scene_caption(pixmap, "ACT II : MEANING IN 3D SPACE", cap_a, WHITE);
 
     draw_vignette(pixmap, 0.45);
 

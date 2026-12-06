@@ -1,5 +1,6 @@
 mod audio;
 mod engine;
+mod postfx;
 mod scenes;
 
 use rayon::prelude::*;
@@ -122,6 +123,13 @@ fn render_frame_bytes(frame: u32, fps: u32, width: u32, height: u32) -> Vec<u8> 
     } else {
         scenes::scene6::render(&mut pixmap, ((t - 78.0) / 12.0).clamp(0.0, 1.0), t);
     }
+
+    postfx::apply_post_fx(
+        &mut pixmap,
+        frame,
+        postfx::chroma_for_time(t),
+        postfx::bloom_for_time(t),
+    );
 
     pixmap.take()
 }

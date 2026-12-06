@@ -74,18 +74,46 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         current_pos.push(cpos);
     }
 
-    let hud_vis = smoothstep(1.2, 2.8, sec) * (1.0 - smoothstep(15.2, 16.6, sec));
+    let hud_vis = smoothstep(1.8, 3.2, sec) * (1.0 - smoothstep(15.2, 16.4, sec));
     if hud_vis > 0.01 {
+        let layer_names = ["INPUT", "HIDDEN", "HIDDEN", "OUTPUT"];
+        let xs = [350.0, 755.0, 1165.0, 1570.0];
+        for (idx, &lx) in xs.iter().enumerate() {
+            draw_text_centered(
+                pixmap,
+                layer_names[idx],
+                lx,
+                148.0,
+                11.0,
+                3.5,
+                1.3,
+                CYAN,
+                hud_vis * 0.55,
+                tf,
+            );
+        }
+
+        let (phase_label, phase_col) = if sec < 4.0 {
+            ("03 // NEURAL NETWORK", CYAN)
+        } else if sec < 7.15 {
+            ("1. FORWARD GUESS", CYAN)
+        } else if sec < 8.4 {
+            ("2. ERROR DETECTED (LOSS!)", CORAL)
+        } else if sec < 12.3 {
+            ("3. BACKPROPAGATE WEIGHTS", AMBER)
+        } else {
+            ("4. CONVERGED", AMBER)
+        };
         draw_text_centered(
             pixmap,
-            "03 // BACKPROPAGATION",
-            310.0,
+            phase_label,
+            CX,
             78.0,
-            14.0,
-            4.5,
-            1.5,
-            CYAN,
-            hud_vis * 0.55,
+            15.0,
+            5.0,
+            1.6,
+            phase_col,
+            hud_vis * 0.85,
             tf,
         );
     }
@@ -204,14 +232,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_star_flare(pixmap, err_node.0, err_node.1, 75.0 * a, CORAL, a, tf);
         draw_text_centered(
             pixmap,
-            "LOSS!",
-            err_node.0 + 78.0,
-            err_node.1 - 32.0,
-            14.0,
+            "WRONG!",
+            err_node.0 + 96.0,
+            err_node.1,
+            13.0,
             3.5,
-            1.8,
+            1.6,
             CORAL,
-            a * 0.9,
+            a * 0.95,
             tf,
         );
         draw_screen_overlay(pixmap, CORAL, a * 0.14, true);
@@ -279,6 +307,21 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 _ => lerp_rgb(PURPLE, CYAN, 0.5),
             };
             let mut alpha = 0.88;
+
+            if is_target && hud_vis > 0.01 {
+                draw_text_centered(
+                    pixmap,
+                    "TARGET",
+                    nx + 94.0,
+                    ny,
+                    12.0,
+                    3.5,
+                    1.4,
+                    AMBER,
+                    hud_vis * (0.45 + 0.5 * convergence_p),
+                    tf,
+                );
+            }
 
             if is_err {
                 col = CORAL;
@@ -353,6 +396,9 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             draw_ring(pixmap, nx, ny, r + 5.5, 1.4, col, alpha * 0.45, true, tf);
         }
     }
+
+    let cap_a = smoothstep(1.0, 2.0, sec) * (1.0 - smoothstep(15.6, 16.8, sec));
+    draw_scene_caption(pixmap, "ACT III : LEARNING FROM ERROR", cap_a, WHITE);
 
     draw_vignette(pixmap, 0.48 * (1.0 - final_zoom_p * 0.6));
 

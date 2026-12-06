@@ -18,6 +18,40 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     let grid_alpha = ease_out_cubic(sub_t(sec, 3.0, 6.5)) * 0.14;
     draw_background(pixmap, time, grid_alpha, tf);
 
+    // Opening Hook (0.0..2.5s): Single pixel awakening + typewriter question
+    let hook_fade = 1.0 - smoothstep(1.9, 2.6, sec);
+    if hook_fade > 0.01 {
+        let spark_r = lerp(2.2, 16.0, ease_out_expo(sub_t(sec, 0.0, 1.8)));
+        draw_anamorphic_flare(
+            pixmap,
+            CX,
+            CY - 30.0,
+            240.0 * ease_out_expo(sub_t(sec, 0.0, 1.4)),
+            1.8,
+            CYAN,
+            hook_fade * 0.65,
+            tf,
+        );
+        draw_luminous_node(pixmap, CX, CY - 30.0, spark_r * 0.45, WHITE, hook_fade, tf);
+
+        let tw_p = sub_t(sec, 0.22, 1.72);
+        let cursor_blink = (time * 10.0).sin() > 0.0 && sec < 2.0;
+        draw_text_typewriter(
+            pixmap,
+            "WHAT IF SILICON COULD THINK?",
+            CX,
+            CY + 52.0,
+            18.0,
+            7.0,
+            1.9,
+            WHITE,
+            hook_fade * 0.92,
+            tw_p,
+            cursor_blink,
+            tf,
+        );
+    }
+
     let split_p = ease_in_out_cubic(sub_t(sec, 3.0, 5.2));
     let cluster_p = ease_in_out_cubic(sub_t(sec, 6.8, 9.2));
 
@@ -28,7 +62,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         beat1 + beat2
     };
 
-    let ripple_fade_out = 1.0 - smoothstep(5.5, 8.0, sec);
+    let ripple_fade_out = smoothstep(1.8, 2.4, sec) * (1.0 - smoothstep(5.5, 8.0, sec));
     if ripple_fade_out > 0.01 {
         for i in 0..6 {
             let phase = (sec * 0.55 + i as f32 * 0.166).fract();
@@ -39,12 +73,11 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         }
     }
 
-    let core_alpha = (1.0 - smoothstep(6.2, 7.6, sec)) * smoothstep(0.0, 0.7, sec);
+    let core_alpha = smoothstep(1.8, 2.5, sec) * (1.0 - smoothstep(6.2, 7.6, sec));
     if core_alpha > 0.01 {
         let offset = split_p * 235.0;
         let pulse_r = 17.0 + heartbeat * 7.0;
 
-        // Cinematic anamorphic glint on the heartbeat
         let flare_a = (0.35 + heartbeat * 0.55) * core_alpha * (1.0 - split_p * 0.6);
         draw_anamorphic_flare(
             pixmap,
@@ -83,14 +116,14 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             draw_anamorphic_flare(pixmap, CX, CY, offset * 1.15, 2.5, WHITE, bridge_a * 0.6, tf);
         }
 
-        // Left binary '0' ring + orbiting sparks
+        // Left binary '0'
         let lx = CX - offset;
-        draw_glow_circle(pixmap, lx, CY, 105.0 + heartbeat * 34.0, CYAN, 0.48 * core_alpha, tf);
+        draw_glow_circle(pixmap, lx, CY, 108.0 + heartbeat * 34.0, CYAN, 0.48 * core_alpha, tf);
         draw_ring(
             pixmap,
             lx,
             CY,
-            lerp(pulse_r, 36.0, split_p),
+            lerp(pulse_r, 38.0, split_p),
             lerp(8.0, 5.5, split_p),
             lerp_rgb(WHITE, CYAN, split_p),
             core_alpha,
@@ -98,9 +131,21 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             tf,
         );
         if split_p > 0.25 {
+            draw_text_centered(
+                pixmap,
+                "0",
+                lx,
+                CY + 78.0,
+                16.0,
+                2.0,
+                1.8,
+                CYAN,
+                core_alpha * split_p * 0.8,
+                tf,
+            );
             for k in 0..4 {
                 let ka = time * 2.6 + k as f32 * (TAU / 4.0);
-                let kr = 56.0 * split_p;
+                let kr = 58.0 * split_p;
                 draw_luminous_node(
                     pixmap,
                     lx + ka.cos() * kr,
@@ -113,9 +158,9 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             }
         }
 
-        // Right binary '1' pill + orbiting sparks
+        // Right binary '1'
         let rx = CX + offset;
-        draw_glow_circle(pixmap, rx, CY, 105.0 + heartbeat * 34.0, PURPLE, 0.48 * core_alpha, tf);
+        draw_glow_circle(pixmap, rx, CY, 108.0 + heartbeat * 34.0, PURPLE, 0.48 * core_alpha, tf);
         let pill_w = lerp(pulse_r * 1.8, 13.0, split_p);
         let pill_h = lerp(pulse_r * 1.8, 78.0, split_p);
         draw_rounded_rect(
@@ -131,9 +176,21 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             tf,
         );
         if split_p > 0.25 {
+            draw_text_centered(
+                pixmap,
+                "1",
+                rx,
+                CY + 78.0,
+                16.0,
+                2.0,
+                1.8,
+                PURPLE,
+                core_alpha * split_p * 0.8,
+                tf,
+            );
             for k in 0..4 {
                 let ka = -time * 2.6 + k as f32 * (TAU / 4.0);
-                let kr = 56.0 * split_p;
+                let kr = 58.0 * split_p;
                 draw_luminous_node(
                     pixmap,
                     rx + ka.cos() * kr,
@@ -289,24 +346,38 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             tf,
         );
         draw_anamorphic_flare(pixmap, scan_x, CY, 190.0, 3.0, CYAN, scan_active * 0.65, tf);
-        draw_hud_brackets(pixmap, 210.0, 75.0, VIRTUAL_W - 420.0, VIRTUAL_H - 150.0, 26.0, 1.8, CYAN, scan_active * 0.42, tf);
+        draw_hud_brackets(
+            pixmap,
+            210.0,
+            75.0,
+            VIRTUAL_W - 420.0,
+            VIRTUAL_H - 150.0,
+            26.0,
+            1.8,
+            CYAN,
+            scan_active * 0.42,
+            tf,
+        );
         draw_text_centered(
             pixmap,
-            "01 // DATA SCAN",
-            345.0,
+            "01 // DIGITIZING REALITY",
+            415.0,
             108.0,
-            15.0,
-            5.0,
-            1.6,
+            14.0,
+            4.5,
+            1.5,
             CYAN,
-            scan_active * 0.72,
+            scan_active * 0.78,
             tf,
         );
     }
 
+    let cap_a = smoothstep(2.4, 3.4, sec) * (1.0 - smoothstep(11.0, 11.9, sec));
+    draw_scene_caption(pixmap, "ACT I : FROM BINARY TO DATA", cap_a, WHITE);
+
     draw_vignette(pixmap, 0.45);
 
-    let intro_fade = 1.0 - smoothstep(0.0, 0.65, sec);
+    let intro_fade = 1.0 - smoothstep(0.0, 0.35, sec);
     if intro_fade > 0.005 {
         draw_screen_overlay(pixmap, BG_DEEP, intro_fade, false);
     }

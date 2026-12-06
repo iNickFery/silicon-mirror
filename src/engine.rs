@@ -1011,6 +1011,18 @@ fn push_glyph(pb: &mut PathBuilder, ch: char, ox: f32, oy: f32, gw: f32, gh: f32
         'I' => {
             seg(pb, &[(0.5, 0.0), (0.5, 1.0)]);
         }
+        'J' => {
+            seg(
+                pb,
+                &[
+                    (0.82, 0.0),
+                    (0.82, 0.78),
+                    (0.58, 1.0),
+                    (0.26, 1.0),
+                    (0.06, 0.78),
+                ],
+            );
+        }
         'K' => {
             seg(pb, &[(0.0, 0.0), (0.0, 1.0)]);
             seg(pb, &[(0.95, 0.0), (0.0, 0.54), (0.98, 1.0)]);
@@ -1056,6 +1068,23 @@ fn push_glyph(pb: &mut PathBuilder, ch: char, ox: f32, oy: f32, gw: f32, gh: f32
                     (0.0, 0.52),
                 ],
             );
+        }
+        'Q' => {
+            seg(
+                pb,
+                &[
+                    (0.28, 0.0),
+                    (0.72, 0.0),
+                    (0.98, 0.22),
+                    (0.98, 0.78),
+                    (0.72, 1.0),
+                    (0.28, 1.0),
+                    (0.02, 0.78),
+                    (0.02, 0.22),
+                    (0.28, 0.0),
+                ],
+            );
+            seg(pb, &[(0.62, 0.72), (1.0, 1.04)]);
         }
         'R' => {
             seg(
@@ -1286,8 +1315,217 @@ fn push_glyph(pb: &mut PathBuilder, ch: char, ox: f32, oy: f32, gw: f32, gh: f32
             seg(pb, &[(0.5, 0.0), (0.5, 0.68)]);
             seg(pb, &[(0.5, 0.9), (0.5, 0.98)]);
         }
+        '&' => {
+            seg(
+                pb,
+                &[
+                    (0.92, 0.96),
+                    (0.18, 0.34),
+                    (0.18, 0.14),
+                    (0.4, 0.0),
+                    (0.68, 0.0),
+                    (0.84, 0.14),
+                    (0.84, 0.32),
+                    (0.08, 0.72),
+                    (0.08, 0.88),
+                    (0.32, 1.0),
+                    (0.66, 1.0),
+                    (0.95, 0.62),
+                ],
+            );
+        }
+        '>' => {
+            seg(pb, &[(0.18, 0.14), (0.86, 0.5), (0.18, 0.86)]);
+        }
+        '?' => {
+            seg(
+                pb,
+                &[
+                    (0.14, 0.2),
+                    (0.32, 0.0),
+                    (0.72, 0.0),
+                    (0.9, 0.18),
+                    (0.9, 0.36),
+                    (0.5, 0.56),
+                    (0.5, 0.72),
+                ],
+            );
+            seg(pb, &[(0.5, 0.9), (0.5, 0.98)]);
+        }
+        '(' => {
+            seg(pb, &[(0.72, 0.0), (0.34, 0.25), (0.34, 0.75), (0.72, 1.0)]);
+        }
+        ')' => {
+            seg(pb, &[(0.28, 0.0), (0.66, 0.25), (0.66, 0.75), (0.28, 1.0)]);
+        }
         _ => {}
     }
+}
+
+#[inline]
+pub fn curl_flow(x: f32, y: f32, t: f32) -> (f32, f32) {
+    let k1 = 0.0042;
+    let k2 = 0.0075;
+    let ax = x * k1 + t * 0.45;
+    let ay = y * k1 - t * 0.35;
+    let diag = (x + y) * k2 - t * 0.55;
+    // Divergence-free curl of Psi(x, y) = sin(ax)*cos(ay) + 0.5*cos(diag)
+    let vx = -ax.sin() * ay.sin() - 0.5 * diag.sin() * (k2 / k1);
+    let vy = -ax.cos() * ay.cos() + 0.5 * diag.sin() * (k2 / k1);
+    (vx, vy)
+}
+
+pub fn draw_bokeh_node(
+    pixmap: &mut Pixmap,
+    x: f32,
+    y: f32,
+    core_radius: f32,
+    depth_scale: f32,
+    rgb: (u8, u8, u8),
+    alpha: f32,
+    tf: Transform,
+) {
+    if core_radius <= 0.2 || alpha <= 0.003 {
+        return;
+    }
+    let defocus = (depth_scale - 1.0).abs().clamp(0.0, 0.8);
+    let halo_mult = 4.0 + defocus * 4.5;
+    let core_sharpness = 1.0 - defocus * 0.75;
+    draw_glow_circle(
+        pixmap,
+        x,
+        y,
+        core_radius * halo_mult,
+        rgb,
+        alpha * (0.55 - defocus * 0.18),
+        tf,
+    );
+    draw_solid_circle(
+        pixmap,
+        x,
+        y,
+        core_radius * (1.0 + defocus * 0.55),
+        rgb,
+        alpha * core_sharpness,
+        true,
+        tf,
+    );
+    if core_sharpness > 0.35 {
+        draw_solid_circle(
+            pixmap,
+            x,
+            y,
+            core_radius * 0.5,
+            WHITE,
+            alpha * 0.92 * core_sharpness,
+            true,
+            tf,
+        );
+    }
+}
+
+pub fn draw_text_typewriter(
+    pixmap: &mut Pixmap,
+    text: &str,
+    cx: f32,
+    cy: f32,
+    char_h: f32,
+    tracking: f32,
+    stroke_w: f32,
+    rgb: (u8, u8, u8),
+    alpha: f32,
+    reveal_p: f32,
+    show_cursor: bool,
+    tf: Transform,
+) {
+    if text.is_empty() || alpha <= 0.003 || char_h <= 1.0 {
+        return;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let total = chars.len();
+    let visible = ((total as f32 * clamp01(reveal_p)).ceil() as usize).min(total);
+    if visible == 0 && !show_cursor {
+        return;
+    }
+    let gw = char_h * 0.62;
+    let step = gw + tracking;
+    let total_w = (total as f32 - 1.0) * step + gw;
+    let start_x = cx - total_w * 0.5;
+    let top_y = cy - char_h * 0.5;
+
+    let mut pb = PathBuilder::new();
+    for (idx, &ch) in chars.iter().take(visible).enumerate() {
+        let ox = start_x + idx as f32 * step;
+        push_glyph(&mut pb, ch, ox, top_y, gw, char_h);
+    }
+
+    if let Some(path) = pb.finish() {
+        let mut glow_paint = Paint::default();
+        glow_paint.anti_alias = true;
+        glow_paint.blend_mode = BlendMode::Plus;
+        glow_paint.set_color(rgba(rgb, alpha * 0.32));
+        let glow_stroke = Stroke {
+            width: stroke_w * 3.0,
+            line_cap: LineCap::Round,
+            line_join: LineJoin::Round,
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&path, &glow_paint, &glow_stroke, tf, None);
+
+        let mut paint = Paint::default();
+        paint.anti_alias = true;
+        paint.blend_mode = BlendMode::Plus;
+        paint.set_color(rgba(rgb, alpha));
+        let stroke = Stroke {
+            width: stroke_w,
+            line_cap: LineCap::Round,
+            line_join: LineJoin::Round,
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&path, &paint, &stroke, tf, None);
+    }
+
+    if show_cursor {
+        let cursor_x = start_x + visible as f32 * step;
+        draw_rounded_rect(
+            pixmap,
+            cursor_x,
+            top_y,
+            (gw * 0.55).max(4.0),
+            char_h,
+            2.0,
+            WHITE,
+            alpha * 0.9,
+            true,
+            tf,
+        );
+    }
+}
+
+pub fn draw_scene_caption(
+    pixmap: &mut Pixmap,
+    caption: &str,
+    alpha: f32,
+    rgb: (u8, u8, u8),
+) {
+    if alpha <= 0.005 || caption.is_empty() {
+        return;
+    }
+    let sx = pixmap.width() as f32 / VIRTUAL_W;
+    let sy = pixmap.height() as f32 / VIRTUAL_H;
+    let screen_tf = Transform::from_scale(sx, sy);
+    draw_text_centered(
+        pixmap,
+        caption,
+        CX,
+        VIRTUAL_H - 48.0,
+        13.0,
+        4.5,
+        1.45,
+        rgb,
+        alpha * 0.72,
+        screen_tf,
+    );
 }
 
 pub fn draw_text_centered(

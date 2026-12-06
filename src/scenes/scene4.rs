@@ -2,7 +2,8 @@ use crate::engine::*;
 use std::f32::consts::{PI, TAU};
 use tiny_skia::Pixmap;
 
-const TOKEN_COUNT: usize = 13;
+const TOKEN_COUNT: usize = 7;
+const WORDS: [&str; TOKEN_COUNT] = ["THE", "AI", "SEES", "ITSELF", "IN", "THE", "MIRROR"];
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     let sec = local_t * 17.0;
@@ -18,31 +19,15 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
 
     draw_background(pixmap, time, 0.07, tf);
 
-    let hud_vis = smoothstep(0.9, 2.0, sec) * (1.0 - smoothstep(14.5, 16.0, sec));
-    if hud_vis > 0.01 {
-        draw_text_centered(
-            pixmap,
-            "04 // SELF-ATTENTION",
-            300.0,
-            78.0,
-            14.0,
-            4.5,
-            1.5,
-            AMBER,
-            hud_vis * 0.55,
-            tf,
-        );
-    }
-
-    let tokens_in = ease_out_expo(sub_t(sec, 0.4, 3.8));
+    let tokens_in = ease_out_expo(sub_t(sec, 0.4, 3.4));
     let compress_p = ease_in_out_cubic(sub_t(sec, 12.0, 16.2));
 
     let mut token_pos = Vec::with_capacity(TOKEN_COUNT);
     for i in 0..TOKEN_COUNT {
         let u = i as f32 / (TOKEN_COUNT - 1) as f32;
-        let arc_x = lerp(210.0, VIRTUAL_W - 210.0, u);
-        let arch = ((u - 0.5) * 2.0).powi(2) * 110.0;
-        let arc_y = 855.0 - arch + (1.0 - tokens_in) * 180.0;
+        let arc_x = lerp(240.0, VIRTUAL_W - 240.0, u);
+        let arch = ((u - 0.5) * 2.0).powi(2) * 95.0;
+        let arc_y = 845.0 - arch + (1.0 - tokens_in) * 180.0;
 
         let orb_a = (i as f32 / TOKEN_COUNT as f32) * TAU + time * (0.75 + charge * 2.4);
         let orb_r = lerp(240.0, 95.0, compress_p) * (1.0 - charge * 0.55);
@@ -52,25 +37,51 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         token_pos.push((lerp(arc_x, orb_x, compress_p), lerp(arc_y, orb_y, compress_p)));
     }
 
-    let focus_idx: usize = if sec < 8.4 { 3 } else { 9 };
+    let focus_idx: usize = if sec < 8.4 { 3 } else { 6 };
     let attn_weights: [f32; TOKEN_COUNT] = if focus_idx == 3 {
-        [0.35, 0.25, 0.60, 1.0, 0.45, 0.18, 0.88, 0.30, 0.95, 0.22, 0.74, 0.15, 0.42]
+        // "ITSELF" attends strongly to "AI" (1) and "SEES" (2)
+        [0.32, 0.98, 0.85, 1.0, 0.22, 0.18, 0.55]
     } else {
-        [0.48, 0.85, 0.20, 0.92, 0.35, 0.78, 0.28, 0.55, 0.40, 1.0, 0.62, 0.84, 0.30]
+        // "MIRROR" attends strongly to "AI" (1), "SEES" (2), and "ITSELF" (3)
+        [0.24, 0.96, 0.90, 0.78, 0.45, 0.35, 1.0]
     };
 
-    let attn_phase = sub_t(sec, 4.2, 12.6);
+    let hud_vis = smoothstep(0.9, 2.0, sec) * (1.0 - smoothstep(13.5, 15.2, sec));
+    if hud_vis > 0.01 {
+        let label = if sec < 4.2 {
+            "04 // SELF-ATTENTION"
+        } else if sec < 8.4 {
+            "CONTEXT : ITSELF -> AI"
+        } else if sec < 12.2 {
+            "CONTEXT : MIRROR -> AI SEES"
+        } else {
+            "THOUGHT VECTOR COMPRESSED"
+        };
+        draw_text_centered(
+            pixmap,
+            label,
+            CX,
+            82.0,
+            15.0,
+            5.0,
+            1.6,
+            AMBER,
+            hud_vis * 0.82,
+            tf,
+        );
+    }
+
+    let attn_phase = sub_t(sec, 4.0, 12.6);
     if attn_phase > 0.005 {
         let focus_p = token_pos[focus_idx];
-        let arc_fade = (1.0 - smoothstep(13.5, 16.0, sec)) * smoothstep(4.2, 4.9, sec);
+        let arc_fade = (1.0 - smoothstep(13.5, 16.0, sec)) * smoothstep(4.0, 4.7, sec);
 
-        // Vertical query pillar from focused token
         if arc_fade > 0.05 && compress_p < 0.6 {
-            let pillar_a = arc_fade * (1.0 - compress_p / 0.6) * 0.45;
+            let pillar_a = arc_fade * (1.0 - compress_p / 0.6) * 0.48;
             draw_line(
                 pixmap,
                 focus_p.0,
-                focus_p.1 - 16.0,
+                focus_p.1 - 26.0,
                 focus_p.0,
                 focus_p.1 - 310.0,
                 2.0,
@@ -79,7 +90,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 true,
                 tf,
             );
-            draw_star_flare(pixmap, focus_p.0, focus_p.1, 38.0, AMBER, pillar_a * 1.4, tf);
+            draw_star_flare(pixmap, focus_p.0, focus_p.1, 44.0, AMBER, pillar_a * 1.4, tf);
         }
 
         for (i, &target_p) in token_pos.iter().enumerate() {
@@ -87,21 +98,21 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 continue;
             }
             let w = attn_weights[i];
-            let delay = (i as f32 * 0.11).min(1.0);
-            let grow = ease_out_expo(sub_t(sec, 4.4 + delay, 5.9 + delay));
+            let delay = (i as f32 * 0.14).min(0.9);
+            let grow = ease_out_expo(sub_t(sec, 4.1 + delay, 5.5 + delay));
             if grow <= 0.01 {
                 continue;
             }
 
             let dist = (target_p.0 - focus_p.0).abs();
-            let peak_h = (150.0 + dist * 0.48) * (1.0 - compress_p * 0.55);
-            let vib = (time * 9.5 + i as f32 * 1.3).sin() * (8.0 * w) * (1.0 - compress_p);
+            let peak_h = (165.0 + dist * 0.45) * (1.0 - compress_p * 0.55);
+            let vib = (time * 9.0 + i as f32 * 1.3).sin() * (8.0 * w) * (1.0 - compress_p);
 
             let c1 = (lerp(focus_p.0, target_p.0, 0.25), focus_p.1 - peak_h + vib);
             let c2 = (lerp(focus_p.0, target_p.0, 0.75), target_p.1 - peak_h - vib);
 
-            let stroke_w = 1.2 + w * 5.2;
-            let alpha = (0.14 + w * 0.72) * grow * arc_fade;
+            let stroke_w = 1.4 + w * 6.0;
+            let alpha = (0.14 + w * 0.76) * grow * arc_fade;
             draw_gradient_cubic(
                 pixmap,
                 focus_p,
@@ -125,7 +136,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                     stroke_w * 3.0,
                     AMBER,
                     PURPLE,
-                    alpha * 0.22,
+                    alpha * 0.24,
                     true,
                     tf,
                 );
@@ -137,7 +148,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 pixmap,
                 sp.0,
                 sp.1,
-                2.5 + w * 3.5,
+                2.8 + w * 3.8,
                 lerp_rgb(AMBER, CYAN, spark_t),
                 alpha,
                 tf,
@@ -149,13 +160,9 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     if web_p > 0.01 {
         for i in 0..TOKEN_COUNT {
             for j in (i + 1)..TOKEN_COUNT {
-                let h = hash_f32((i * 17 + j * 31) as u32);
-                if h < 0.42 {
-                    continue;
-                }
                 let p0 = token_pos[i];
                 let p3 = token_pos[j];
-                let lift = (110.0 + (j - i) as f32 * 36.0) * (1.0 - compress_p * 0.7);
+                let lift = (130.0 + (j - i) as f32 * 48.0) * (1.0 - compress_p * 0.7);
                 let c1 = (lerp(p0.0, p3.0, 0.3), p0.1.min(p3.1) - lift);
                 let c2 = (lerp(p0.0, p3.0, 0.7), p0.1.min(p3.1) - lift);
                 let col_a = if (i + j) % 2 == 0 { PURPLE } else { CYAN };
@@ -166,10 +173,10 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                     c1,
                     c2,
                     p3,
-                    1.0 + h * 1.8,
+                    1.4 + ((i + j) % 3) as f32 * 0.7,
                     col_a,
                     col_b,
-                    web_p * 0.28,
+                    web_p * 0.34,
                     true,
                     tf,
                 );
@@ -177,23 +184,23 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         }
     }
 
-    let cap_scale = lerp(1.0, 0.32, compress_p) * (1.0 - charge * 0.65);
+    let cap_scale = lerp(1.0, 0.28, compress_p) * (1.0 - charge * 0.65);
     let token_fade = 1.0 - smoothstep(16.2, 16.9, sec);
     if token_fade > 0.01 {
         for (i, &(tx, ty)) in token_pos.iter().enumerate() {
-            let is_focus = i == focus_idx && sec >= 4.2 && compress_p < 0.7;
+            let is_focus = i == focus_idx && sec >= 4.0 && compress_p < 0.7;
             let w = attn_weights[i];
             let col = if is_focus {
                 AMBER
-            } else if sec >= 4.6 && w > 0.7 {
+            } else if sec >= 4.2 && w > 0.7 {
                 lerp_rgb(CYAN, AMBER, 0.35)
             } else {
                 CYAN
             };
 
-            let cw = 74.0 * cap_scale;
-            let ch = 28.0 * cap_scale;
-            let glow_r = if is_focus { 92.0 } else { 38.0 * (0.5 + w * 0.6) };
+            let cw = 168.0 * cap_scale;
+            let ch = 50.0 * cap_scale;
+            let glow_r = if is_focus { 110.0 } else { 46.0 * (0.5 + w * 0.6) };
 
             draw_glow_circle(pixmap, tx, ty, glow_r, col, 0.42 * tokens_in * token_fade, tf);
             draw_rounded_rect(
@@ -203,8 +210,20 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 cw,
                 ch,
                 ch * 0.5,
+                BG_MID,
+                tokens_in * token_fade * 0.65,
+                false,
+                tf,
+            );
+            draw_rounded_rect(
+                pixmap,
+                tx - cw * 0.5,
+                ty - ch * 0.5,
+                cw,
+                ch,
+                ch * 0.5,
                 col,
-                tokens_in * token_fade * if is_focus { 0.9 } else { 0.38 + w * 0.32 },
+                tokens_in * token_fade * if is_focus { 0.38 } else { 0.16 + w * 0.18 },
                 true,
                 tf,
             );
@@ -215,34 +234,28 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
                 cw,
                 ch,
                 ch * 0.5,
-                1.8,
-                WHITE,
-                tokens_in * token_fade * if is_focus { 0.95 } else { 0.55 },
+                2.0,
+                if is_focus { AMBER } else { WHITE },
+                tokens_in * token_fade * if is_focus { 0.98 } else { 0.55 + w * 0.35 },
                 true,
                 tf,
             );
 
-            // Inner embedding vector bars inside token pill
-            if cap_scale > 0.52 {
-                let bar_fade = (cap_scale - 0.52) / 0.48 * tokens_in * token_fade;
-                for b in 0..4 {
-                    let seed = i as u32 * 37 + b as u32 * 13 + 7;
-                    let bh = (4.0 + hash_f32(seed) * 10.0) * cap_scale;
-                    let bx = tx - 16.0 * cap_scale + b as f32 * 10.0 * cap_scale;
-                    let b_col = if is_focus { WHITE } else { lerp_rgb(WHITE, col, 0.5) };
-                    draw_rounded_rect(
-                        pixmap,
-                        bx - 2.0,
-                        ty - bh * 0.5,
-                        4.0 * cap_scale,
-                        bh,
-                        2.0,
-                        b_col,
-                        0.75 * bar_fade,
-                        true,
-                        tf,
-                    );
-                }
+            // Readable word inside each token capsule
+            if cap_scale > 0.45 {
+                let text_fade = ((cap_scale - 0.45) / 0.55).clamp(0.0, 1.0) * tokens_in * token_fade;
+                draw_text_centered(
+                    pixmap,
+                    WORDS[i],
+                    tx,
+                    ty,
+                    16.0 * cap_scale,
+                    3.8 * cap_scale,
+                    1.8 * cap_scale,
+                    if is_focus { WHITE } else { lerp_rgb(WHITE, col, 0.3) },
+                    text_fade * (if is_focus { 1.0 } else { 0.72 + w * 0.25 }),
+                    tf,
+                );
             }
         }
     }
@@ -349,6 +362,9 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         }
     }
 
+    let cap_a = smoothstep(0.8, 1.8, sec) * (1.0 - smoothstep(15.2, 16.4, sec));
+    draw_scene_caption(pixmap, "ACT IV : CONTEXT & SELF-ATTENTION", cap_a, WHITE);
+
     draw_vignette(pixmap, 0.46 * (1.0 - charge * 0.7));
 
     let intro_flash = 1.0 - smoothstep(0.0, 0.85, sec);
@@ -356,7 +372,6 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_screen_overlay(pixmap, lerp_rgb(AMBER, WHITE, intro_flash), intro_flash, true);
     }
 
-    // Seamless supernova flash transition into Scene 5
     let outro_flash = smoothstep(16.25, 16.98, sec);
     if outro_flash > 0.005 {
         draw_screen_overlay(pixmap, lerp_rgb(CYAN, WHITE, outro_flash), outro_flash, true);
