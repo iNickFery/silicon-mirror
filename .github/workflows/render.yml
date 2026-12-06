@@ -147,3 +147,21 @@ jobs:
           name: silicon-mirror-9m-${{ inputs.preset || 'fullhd' }}
           path: silicon_mirror_9m.mp4
           retention-days: 14
+
+      - name: Transcode lightweight 480p 60fps version
+        run: |
+          ffmpeg -y -i silicon_mirror_9m.mp4 \
+            -vf "scale=-2:480:flags=lanczos" \
+            -r 60 \
+            -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p -profile:v high \
+            -c:a aac -b:a 128k \
+            -movflags +faststart \
+            silicon_mirror_9m_480p60.mp4
+          ls -lh silicon_mirror_9m_480p60.mp4
+
+      - name: Upload lightweight 480p 60fps animation
+        uses: actions/upload-artifact@v4
+        with:
+          name: silicon-mirror-9m-480p60
+          path: silicon_mirror_9m_480p60.mp4
+          retention-days: 14
