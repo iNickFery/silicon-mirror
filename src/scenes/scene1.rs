@@ -1,15 +1,54 @@
 use crate::engine::*;
 use std::f32::consts::TAU;
-use tiny_skia::{
-    BlendMode, GradientStop, LinearGradient, Paint, Pixmap, Point, Rect, SpreadMode, Transform,
-};
+use tiny_skia::{BlendMode, LineCap, Paint, PathBuilder, Pixmap, Stroke};
+
+fn draw_gear(
+    pixmap: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    teeth: usize,
+    angle: f32,
+    rgb: (u8, u8, u8),
+    alpha: f32,
+    tf: tiny_skia::Transform,
+) {
+    if alpha <= 0.005 {
+        return;
+    }
+    draw_ring(pixmap, cx, cy, radius * 0.78, 2.4, rgb, alpha * 0.85, true, tf);
+    draw_ring(pixmap, cx, cy, radius * 0.32, 2.0, WHITE, alpha * 0.6, true, tf);
+    for t in 0..teeth {
+        let a = angle + (t as f32 / teeth as f32) * TAU;
+        let x1 = cx + a.cos() * (radius * 0.78);
+        let y1 = cy + a.sin() * (radius * 0.78);
+        let x2 = cx + a.cos() * (radius * 1.02);
+        let y2 = cy + a.sin() * (radius * 1.02);
+        draw_line(pixmap, x1, y1, x2, y2, 6.0, rgb, alpha * 0.85, true, tf);
+    }
+    for s in 0..4 {
+        let a = angle + s as f32 * (TAU / 4.0);
+        draw_line(
+            pixmap,
+            cx + a.cos() * (radius * 0.32),
+            cy + a.sin() * (radius * 0.32),
+            cx + a.cos() * (radius * 0.78),
+            cy + a.sin() * (radius * 0.78),
+            2.2,
+            rgb,
+            alpha * 0.65,
+            true,
+            tf,
+        );
+    }
+}
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
-    let sec = local_t * 70.0;
+    let sec = local_t * 30.0;
 
-    let fail_shake = if sec >= 36.0 && sec <= 39.5 {
-        let dt = sec - 36.0;
-        (-dt * 2.2).exp() * 11.0
+    let fail_shake = if sec >= 17.5 && sec <= 19.5 {
+        let dt = sec - 17.5;
+        (-dt * 2.8).exp() * 11.0
     } else {
         0.0
     };
@@ -17,412 +56,157 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
     let cam = Camera {
         x: CX,
         y: CY,
-        zoom: lerp(1.06, 0.96, ease_in_out_cubic(local_t)) + 0.008 * (time * 1.1).sin(),
-        rot_deg: (time * 0.35).sin() * 0.4,
+        zoom: lerp(1.04, 0.98, ease_in_out_cubic(local_t)),
+        rot_deg: 0.0,
     }
     .with_shake(time, fail_shake);
     let tf = cam.to_transform(pixmap.width(), pixmap.height());
 
-    let grid_alpha = smoothstep(4.0, 9.0, sec) * 0.13;
-    draw_background(pixmap, time, grid_alpha, tf);
+    draw_background(pixmap, time, 0.1, tf);
+    draw_act_card(pixmap, "ACT I", "FROM GEARS TO NEURONS", sec, CYAN);
 
-    // Act I Title Card (0..4.3s)
-    draw_act_card(pixmap, "ACT I", "THE GHOST IN SAND", sec, CYAN);
-
-    // Phase 1 (4.0..20.0s): Binary 0 & 1 split + heartbeat ripples
-    let split_p = ease_in_out_cubic(sub_t(sec, 6.0, 10.5));
-    let heartbeat = {
-        let cycle = (sec * 1.25).fract();
-        let beat1 = (-((cycle - 0.15) * 14.0).powi(2)).exp();
-        let beat2 = (-((cycle - 0.34) * 18.0).powi(2)).exp() * 0.65;
-        beat1 + beat2
-    };
-
-    let ripple_a = smoothstep(4.2, 5.5, sec) * (1.0 - smoothstep(14.0, 18.5, sec));
-    if ripple_a > 0.01 {
-        for i in 0..6 {
-            let phase = (sec * 0.55 + i as f32 * 0.166).fract();
-            let r = 18.0 + ease_out_cubic(phase) * 480.0;
-            let a = (1.0 - phase).powi(2) * 0.38 * ripple_a;
-            draw_ring(
-                pixmap,
-                CX,
-                CY,
-                r,
-                lerp(3.0, 0.7, phase),
-                lerp_rgb(WHITE, CYAN, phase),
-                a,
-                true,
-                tf,
-            );
-        }
+    // 1) 2.5..9.5s: Interlocking Mechanical Gears
+    let gear_a = smoothstep(2.4, 3.6, sec) * (1.0 - smoothstep(8.5, 9.6, sec));
+    if gear_a > 0.01 {
+        draw_gear(pixmap, CX - 190.0, CY - 40.0, 145.0, 16, time * 0.8, CYAN, gear_a, tf);
+        draw_gear(pixmap, CX + 45.0, CY - 40.0, 95.0, 10, -time * 1.28 + 0.2, AMBER, gear_a, tf);
+        draw_gear(pixmap, CX + 205.0, CY + 85.0, 118.0, 12, time * 1.06, PURPLE, gear_a, tf);
+        draw_text_centered(pixmap, "MECHANICAL CALCULATION", CX, 115.0, 16.0, 5.0, 1.7, CYAN, gear_a * 0.9, tf);
     }
 
-    let core_alpha = smoothstep(4.0, 5.4, sec) * (1.0 - smoothstep(16.5, 20.0, sec));
-    if core_alpha > 0.01 {
-        let offset = split_p * 245.0;
-        let pulse_r = 17.0 + heartbeat * 7.0;
+    // 2) 8.5..15.5s: Alan Turing's Infinite Binary Tape & Read/Write Head
+    let tape_a = smoothstep(8.5, 9.6, sec) * (1.0 - smoothstep(14.5, 15.6, sec));
+    if tape_a > 0.01 {
+        let scroll = sec * 2.6;
+        let base_cell = scroll.floor() as i32;
+        let frac = scroll - base_cell as f32;
+        let cell_w = 115.0;
 
-        draw_anamorphic_flare(
-            pixmap,
-            CX,
-            CY,
-            (280.0 + heartbeat * 220.0) * (1.0 - split_p * 0.5),
-            2.2,
-            CYAN,
-            core_alpha * 0.55,
-            tf,
-        );
+        for offset in -8..=8 {
+            let cell_idx = base_cell + offset;
+            let cx_cell = CX + (offset as f32 - frac) * cell_w;
+            let dist_center = (cx_cell - CX).abs();
+            let edge_fade = (1.0 - (dist_center / 900.0)).clamp(0.0, 1.0);
+            let bit = if hash_u32(cell_idx as u32 * 37 + 11) % 2 == 0 { "0" } else { "1" };
+            let is_head = dist_center < cell_w * 0.55;
+            let col = if is_head { AMBER } else { CYAN };
 
-        if split_p > 0.02 && split_p < 0.98 {
-            let bridge_a = (1.0 - (split_p - 0.5).abs() * 2.0).max(0.0) * 0.75 * core_alpha;
-            draw_line(pixmap, CX - offset, CY, CX + offset, CY, 3.0, CYAN, bridge_a, true, tf);
+            draw_rounded_rect(pixmap, cx_cell - 48.0, CY - 55.0, 96.0, 110.0, 12.0, BG_MID, tape_a * edge_fade * 0.65, false, tf);
+            stroke_rounded_rect(pixmap, cx_cell - 48.0, CY - 55.0, 96.0, 110.0, 12.0, if is_head { 2.8 } else { 1.6 }, col, tape_a * edge_fade * 0.88, true, tf);
+            draw_text_centered(pixmap, bit, cx_cell, CY, 28.0, 2.0, 2.4, if is_head { WHITE } else { col }, tape_a * edge_fade, tf);
         }
 
-        // '0'
-        let lx = CX - offset;
-        draw_glow_circle(pixmap, lx, CY, 110.0 + heartbeat * 30.0, CYAN, 0.45 * core_alpha, tf);
-        draw_ring(
-            pixmap,
-            lx,
-            CY,
-            lerp(pulse_r, 42.0, split_p),
-            lerp(8.0, 5.5, split_p),
-            lerp_rgb(WHITE, CYAN, split_p),
-            core_alpha,
-            true,
-            tf,
-        );
-        if split_p > 0.25 {
-            draw_text_centered(
-                pixmap,
-                "0",
-                lx,
-                CY + 84.0,
-                16.0,
-                2.0,
-                1.8,
-                CYAN,
-                core_alpha * split_p * 0.85,
-                tf,
-            );
-        }
-
-        // '1'
-        let rx = CX + offset;
-        draw_glow_circle(pixmap, rx, CY, 110.0 + heartbeat * 30.0, PURPLE, 0.45 * core_alpha, tf);
-        let pill_w = lerp(pulse_r * 1.8, 14.0, split_p);
-        let pill_h = lerp(pulse_r * 1.8, 84.0, split_p);
-        draw_rounded_rect(
-            pixmap,
-            rx - pill_w * 0.5,
-            CY - pill_h * 0.5,
-            pill_w,
-            pill_h,
-            pill_w * 0.5,
-            lerp_rgb(WHITE, CYAN, split_p * 0.7),
-            core_alpha,
-            true,
-            tf,
-        );
-        if split_p > 0.25 {
-            draw_text_centered(
-                pixmap,
-                "1",
-                rx,
-                CY + 84.0,
-                16.0,
-                2.0,
-                1.8,
-                PURPLE,
-                core_alpha * split_p * 0.85,
-                tf,
-            );
-        }
+        // Read/Write Scanner Head
+        draw_hud_brackets(pixmap, CX - 64.0, CY - 78.0, 128.0, 156.0, 20.0, 2.4, AMBER, tape_a * 0.92, tf);
+        draw_line(pixmap, CX, CY - 140.0, CX, CY - 82.0, 2.5, AMBER, tape_a * 0.85, true, tf);
+        draw_text_centered(pixmap, "TURING MACHINE : READ / WRITE", CX, 115.0, 16.0, 5.0, 1.7, AMBER, tape_a * 0.9, tf);
     }
 
-    // Phase 2 (19.0..49.0s): Rigid IF / ELSE Hand-Coded Rules failing on real-world chaos
-    let rules_a = smoothstep(19.5, 22.0, sec) * (1.0 - smoothstep(45.5, 49.0, sec));
+    // 3) 14.5..22.5s: Rigid IF/ELSE Rules Shattering Under Real-World Chaos
+    let rules_a = smoothstep(14.5, 15.5, sec) * (1.0 - smoothstep(21.5, 22.8, sec));
     if rules_a > 0.01 {
-        let shatter_p = ease_in_cubic(sub_t(sec, 36.0, 45.0));
-        let is_failing = sec >= 34.5;
+        let shatter_p = ease_in_cubic(sub_t(sec, 17.5, 21.8));
+        let is_failing = sec >= 17.2;
 
-        let rule_boxes: [(f32, f32, &str); 5] = [
-            (CX, 270.0, "IF PIXEL > 128"),
-            (CX - 340.0, 480.0, "IF EDGE == LINE"),
-            (CX + 340.0, 480.0, "ELSE IF CURVE"),
-            (CX - 480.0, 710.0, "RULE 04: REJECT"),
-            (CX + 480.0, 710.0, "RULE 05: ERROR"),
+        let rule_boxes: [(f32, f32, &str); 3] = [
+            (CX, 285.0, "IF PIXEL > 128"),
+            (CX - 330.0, 505.0, "IF EDGE == LINE"),
+            (CX + 330.0, 505.0, "ELSE REJECT"),
         ];
-        let tree_links = [(0, 1), (0, 2), (1, 3), (2, 4)];
-
-        // Draw orthogonal tree links
-        for &(a, b) in &tree_links {
+        for &(a, b) in &[(0usize, 1usize), (0, 2)] {
             let pa = rule_boxes[a];
             let pb = rule_boxes[b];
-            let col = if is_failing {
-                lerp_rgb(CYAN, CORAL, smoothstep(34.5, 37.0, sec))
-            } else {
-                CYAN
-            };
-            let drop_a = shatter_p * 120.0;
-            let drop_b = shatter_p * 180.0;
-            draw_line(
-                pixmap,
-                pa.0,
-                pa.1 + 36.0 + drop_a,
-                pb.0,
-                pb.1 - 36.0 + drop_b,
-                2.0,
-                col,
-                rules_a * (1.0 - shatter_p * 0.7) * 0.55,
-                true,
-                tf,
-            );
+            let col = if is_failing { CORAL } else { CYAN };
+            draw_line(pixmap, pa.0, pa.1 + 36.0 + shatter_p * 80.0, pb.0, pb.1 - 36.0 + shatter_p * 140.0, 2.0, col, rules_a * (1.0 - shatter_p * 0.7) * 0.6, true, tf);
         }
 
         for (idx, &(bx, by, label)) in rule_boxes.iter().enumerate() {
             let s = idx as u32 * 41 + 9;
-            let fall_dx = hash_signed(s) * 260.0 * shatter_p;
-            let fall_dy = (120.0 + hash_f32(s + 1) * 320.0) * shatter_p;
-            let rx = bx + fall_dx;
-            let ry = by + fall_dy;
-
-            let col = if is_failing {
-                lerp_rgb(CYAN, CORAL, smoothstep(34.5, 37.5, sec))
-            } else {
-                CYAN
-            };
-            let box_a = rules_a * (1.0 - shatter_p * 0.85);
-            draw_rounded_rect(
-                pixmap,
-                rx - 155.0,
-                ry - 36.0,
-                310.0,
-                72.0,
-                10.0,
-                BG_MID,
-                box_a * 0.65,
-                false,
-                tf,
-            );
-            stroke_rounded_rect(
-                pixmap,
-                rx - 155.0,
-                ry - 36.0,
-                310.0,
-                72.0,
-                10.0,
-                2.0,
-                col,
-                box_a * 0.85,
-                true,
-                tf,
-            );
-            draw_text_centered(
-                pixmap,
-                label,
-                rx,
-                ry,
-                13.0,
-                3.5,
-                1.5,
-                if is_failing { CORAL } else { WHITE },
-                box_a * 0.92,
-                tf,
-            );
+            let rx = bx + hash_signed(s) * 240.0 * shatter_p;
+            let ry = by + (110.0 + hash_f32(s + 1) * 260.0) * shatter_p;
+            let col = if is_failing { CORAL } else { CYAN };
+            let ba = rules_a * (1.0 - shatter_p * 0.85);
+            draw_rounded_rect(pixmap, rx - 155.0, ry - 36.0, 310.0, 72.0, 10.0, BG_MID, ba * 0.65, false, tf);
+            stroke_rounded_rect(pixmap, rx - 155.0, ry - 36.0, 310.0, 72.0, 10.0, 2.0, col, ba * 0.88, true, tf);
+            draw_text_centered(pixmap, label, rx, ry, 13.0, 3.5, 1.5, if is_failing { CORAL } else { WHITE }, ba * 0.94, tf);
         }
 
-        // Real-world chaotic particle stream crashing against the rigid rules
-        if sec >= 28.0 {
-            let storm_in = smoothstep(28.0, 32.0, sec);
-            for k in 0..48 {
-                let fk = k as f32;
-                let angle = fk * 0.45 + time * 1.8;
-                let r = 90.0 + ((k * 37) % 240) as f32;
-                let px = CX + angle.cos() * r * (1.0 + shatter_p * 0.6);
-                let py = CY + angle.sin() * r * 0.72;
-                draw_luminous_node(
-                    pixmap,
-                    px,
-                    py,
-                    3.5,
-                    if is_failing { AMBER } else { PURPLE },
-                    rules_a * storm_in * 0.75,
-                    tf,
-                );
-            }
-        }
-
-        if sec >= 36.0 && sec <= 46.5 {
-            let err_a = smoothstep(36.0, 37.2, sec) * (1.0 - smoothstep(44.5, 46.5, sec));
-            draw_text_centered(
-                pixmap,
-                "MANUAL RULES CANNOT CODE REALITY",
-                CX,
-                CY - 38.0,
-                17.0,
-                5.5,
-                1.8,
-                CORAL,
-                err_a * 0.95,
-                tf,
-            );
+        if is_failing {
+            draw_text_centered(pixmap, "RULES SHATTER ON REALITY", CX, 115.0, 16.0, 5.0, 1.7, CORAL, rules_a * 0.95, tf);
         }
     }
 
-    // Phase 3 (47.0..70.0s): Adaptive Cloud + Laser Scan -> "LET IT LEARN"
-    let burst_p = ease_out_expo(sub_t(sec, 47.0, 53.0));
-    let cluster_p = ease_in_out_cubic(sub_t(sec, 52.0, 57.0));
-    let scan_p = ease_in_out_cubic(sub_t(sec, 56.5, 65.5));
-    let scan_x = lerp(240.0, VIRTUAL_W - 240.0, scan_p);
-    let scan_active = smoothstep(56.2, 57.0, sec) * (1.0 - smoothstep(65.0, 66.5, sec));
+    // 4) 22.0..30.0s: Birth of the Artificial Neuron (Weighted Inputs -> Sigmoid Activation!)
+    let neur_a = smoothstep(22.0, 23.2, sec) * (1.0 - smoothstep(29.0, 30.0, sec));
+    if neur_a > 0.01 {
+        let inputs_y = [330.0f32, 540.0, 750.0];
+        let weights = [0.85f32, 0.42, 0.96];
+        let nx = CX - 80.0;
+        let ny = CY;
 
-    if burst_p > 0.005 {
-        let node_count = 110usize;
-        let mut pts = Vec::with_capacity(node_count);
-
-        for i in 0..node_count {
-            let fi = i as f32;
-            let ring_idx = (i / 22) as f32 + 1.0;
-            let angle_grid = (fi / 22.0) * TAU + ring_idx * 0.35 + time * (0.14 / ring_idx);
-            let rad_grid = ring_idx * 94.0 * burst_p;
-            let gx = CX + angle_grid.cos() * rad_grid;
-            let gy = CY + angle_grid.sin() * rad_grid;
-
-            let golden_angle = 2.3999632;
-            let r_cluster = (fi + 0.5).sqrt() * 31.0;
-            let a_cluster = fi * golden_angle + time * 0.22;
-            let cx_p = CX + a_cluster.cos() * r_cluster;
-            let cy_p = CY + a_cluster.sin() * r_cluster;
-
-            pts.push((lerp(gx, cx_p, cluster_p), lerp(gy, cy_p, cluster_p)));
+        for (i, &iy) in inputs_y.iter().enumerate() {
+            let ix = 340.0;
+            let w = weights[i];
+            let pulse = (time * 1.4 + i as f32 * 0.3).fract();
+            draw_gradient_cubic(pixmap, (ix, iy), (lerp(ix, nx, 0.5), iy), (lerp(ix, nx, 0.5), ny), (nx, ny), 1.5 + w * 4.5, CYAN, AMBER, neur_a * 0.65, true, tf);
+            let sp = eval_cubic((ix, iy), (lerp(ix, nx, 0.5), iy), (lerp(ix, nx, 0.5), ny), (nx, ny), pulse);
+            draw_luminous_node(pixmap, sp.0, sp.1, 4.5, WHITE, neur_a * 0.9, tf);
+            draw_luminous_node(pixmap, ix, iy, 11.0, CYAN, neur_a, tf);
+            let w_lbl = format!("W{}", i + 1);
+            draw_text_centered(pixmap, &w_lbl, ix - 55.0, iy, 13.0, 3.0, 1.5, CYAN, neur_a * 0.85, tf);
         }
 
-        let link_alpha_base = burst_p * 0.24 * (1.0 - 0.42 * scan_p);
-        for i in 0..node_count {
-            for j in (i + 1)..node_count {
-                let dx = pts[i].0 - pts[j].0;
-                let dy = pts[i].1 - pts[j].1;
-                let d2 = dx * dx + dy * dy;
-                if d2 < 138.0 * 138.0 {
-                    let fade = 1.0 - d2.sqrt() / 138.0;
-                    draw_line(
-                        pixmap,
-                        pts[i].0,
-                        pts[i].1,
-                        pts[j].0,
-                        pts[j].1,
-                        1.15,
-                        PURPLE,
-                        fade * link_alpha_base,
-                        true,
-                        tf,
-                    );
-                }
+        // Summing Nucleus
+        let fire = (time * 2.2).sin().abs();
+        draw_glow_circle(pixmap, nx, ny, 120.0 + fire * 35.0, AMBER, neur_a * 0.55, tf);
+        draw_luminous_node(pixmap, nx, ny, 28.0, AMBER, neur_a, tf);
+        draw_ring(pixmap, nx, ny, 44.0, 2.5, WHITE, neur_a * 0.75, true, tf);
+
+        // Live Sigmoid Activation Curve on right
+        let gx = 1220.0;
+        let gy = CY;
+        let gw = 340.0;
+        let gh = 240.0;
+        draw_rounded_rect(pixmap, gx - 20.0, gy - gh * 0.5 - 30.0, gw + 40.0, gh + 60.0, 16.0, BG_MID, neur_a * 0.55, false, tf);
+        stroke_rounded_rect(pixmap, gx - 20.0, gy - gh * 0.5 - 30.0, gw + 40.0, gh + 60.0, 16.0, 1.6, CYAN, neur_a * 0.55, true, tf);
+
+        let mut pb = PathBuilder::new();
+        let draw_p = ease_out_cubic(sub_t(sec, 23.5, 27.5));
+        let steps = 48;
+        for s in 0..=steps {
+            let u = (s as f32 / steps as f32) * draw_p;
+            let x_val = lerp(-6.0, 6.0, u);
+            let sig = 1.0 / (1.0 + (-x_val).exp());
+            let px = gx + u * gw;
+            let py = (gy + gh * 0.45) - sig * (gh * 0.9);
+            if s == 0 {
+                pb.move_to(px, py);
+            } else {
+                pb.line_to(px, py);
             }
         }
-
-        for (i, &(px, py)) in pts.iter().enumerate() {
-            let scanned = if sec > 56.5 {
-                smoothstep(scan_x + 40.0, scan_x - 30.0, px)
-            } else {
-                0.0
-            };
-
-            let near_laser = if scan_active > 0.01 {
-                (-((px - scan_x) / 38.0).powi(2)).exp() * scan_active
-            } else {
-                0.0
-            };
-
-            let col = if near_laser > 0.15 {
-                lerp_rgb(CYAN, WHITE, near_laser)
-            } else if scanned > 0.5 {
-                if i % 5 == 0 { AMBER } else { CYAN }
-            } else {
-                lerp_rgb(PURPLE, CYAN, hash_f32(i as u32 + 11))
-            };
-
-            let r = lerp(5.0, 3.2, scanned) + near_laser * 4.8;
-            draw_luminous_node(pixmap, px, py, r, col, burst_p * 0.9, tf);
-
-            if near_laser > 0.45 {
-                draw_star_flare(pixmap, px, py, 22.0 * near_laser, WHITE, near_laser * 0.7, tf);
-            }
-
-            if scanned > 0.1 {
-                let ca = scanned * 0.68;
-                let arm = 9.0 + hash_f32(i as u32 + 99) * 5.0;
-                draw_line(pixmap, px - arm, py, px - 4.0, py, 1.1, col, ca, true, tf);
-                draw_line(pixmap, px + 4.0, py, px + arm, py, 1.1, col, ca, true, tf);
-                draw_line(pixmap, px, py - arm, px, py - 4.0, 1.1, col, ca, true, tf);
-                draw_line(pixmap, px, py + 4.0, px, py + arm, 1.1, col, ca, true, tf);
-            }
+        if let Some(path) = pb.finish() {
+            let mut paint = Paint::default();
+            paint.anti_alias = true;
+            paint.blend_mode = BlendMode::Plus;
+            paint.set_color(rgba(AMBER, neur_a * 0.95));
+            let stroke = Stroke { width: 3.4, line_cap: LineCap::Round, ..Stroke::default() };
+            pixmap.stroke_path(&path, &paint, &stroke, tf, None);
         }
+        draw_line(pixmap, nx + 44.0, ny, gx - 20.0, ny, 2.5, AMBER, neur_a * 0.75, true, tf);
+        draw_text_centered(pixmap, "ACTIVATION", gx + gw * 0.5, gy + gh * 0.5 + 16.0, 12.0, 3.5, 1.4, WHITE, neur_a * 0.8, tf);
+        draw_text_centered(pixmap, "THE ARTIFICIAL NEURON", CX, 115.0, 16.0, 5.0, 1.7, AMBER, neur_a * 0.92, tf);
     }
 
-    if scan_active > 0.005 {
-        let beam_w = 150.0;
-        if let Some(rect) = Rect::from_xywh(scan_x - beam_w, 75.0, beam_w + 20.0, VIRTUAL_H - 150.0)
-        {
-            if let Some(shader) = LinearGradient::new(
-                Point::from_xy(scan_x - beam_w, CY),
-                Point::from_xy(scan_x + 20.0, CY),
-                vec![
-                    GradientStop::new(0.0, rgba(CYAN, 0.0)),
-                    GradientStop::new(0.84, rgba(CYAN, 0.28 * scan_active)),
-                    GradientStop::new(0.92, rgba(WHITE, 0.78 * scan_active)),
-                    GradientStop::new(1.0, rgba(CYAN, 0.0)),
-                ],
-                SpreadMode::Pad,
-                Transform::identity(),
-            ) {
-                let mut paint = Paint::default();
-                paint.blend_mode = BlendMode::Plus;
-                paint.shader = shader;
-                pixmap.fill_rect(rect, &paint, tf, None);
-            }
-        }
-        draw_line(pixmap, scan_x, 75.0, scan_x, VIRTUAL_H - 75.0, 2.8, WHITE, scan_active * 0.95, true, tf);
-        draw_anamorphic_flare(pixmap, scan_x, CY, 190.0, 3.0, CYAN, scan_active * 0.65, tf);
-        draw_hud_brackets(
-            pixmap,
-            210.0,
-            75.0,
-            VIRTUAL_W - 420.0,
-            VIRTUAL_H - 150.0,
-            26.0,
-            1.8,
-            CYAN,
-            scan_active * 0.42,
-            tf,
-        );
-        draw_text_centered(
-            pixmap,
-            "LET THE MACHINE LEARN",
-            CX,
-            115.0,
-            17.0,
-            5.5,
-            1.7,
-            AMBER,
-            scan_active * 0.9,
-            tf,
-        );
-    }
-
-    let cap_a = smoothstep(4.5, 6.0, sec) * (1.0 - smoothstep(68.2, 69.5, sec));
-    draw_scene_caption(pixmap, "ACT I : THE GHOST IN SAND", cap_a, WHITE);
-
+    draw_scene_caption(pixmap, "ACT I : FROM GEARS TO NEURONS", smoothstep(2.5, 4.0, sec) * (1.0 - smoothstep(28.5, 29.8, sec)), WHITE);
     draw_vignette(pixmap, 0.46);
 
-    let intro = 1.0 - smoothstep(0.0, 0.8, sec);
+    let intro = 1.0 - smoothstep(0.0, 0.7, sec);
     if intro > 0.005 {
         draw_screen_overlay(pixmap, BG_DEEP, intro, false);
     }
-    let outro = smoothstep(68.8, 70.0, sec);
+    let outro = smoothstep(29.0, 30.0, sec);
     if outro > 0.005 {
-        draw_screen_overlay(pixmap, BG_DEEP, outro * 0.92, false);
+        draw_screen_overlay(pixmap, BG_DEEP, outro * 0.9, false);
     }
 }

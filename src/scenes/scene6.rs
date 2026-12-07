@@ -1,334 +1,136 @@
 use crate::engine::*;
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use tiny_skia::Pixmap;
 
-const PROFILE_PTS: [(f32, f32); 20] = [
-    (-72.0, 155.0),
-    (-82.0, 95.0),
-    (-98.0, 32.0),
-    (-104.0, -35.0),
-    (-82.0, -102.0),
-    (-32.0, -142.0),
-    (28.0, -145.0),
-    (68.0, -120.0),
-    (84.0, -82.0),
-    (77.0, -56.0),
-    (110.0, -8.0),
-    (104.0, 6.0),
-    (82.0, 11.0),
-    (91.0, 23.0),
-    (78.0, 31.0),
-    (88.0, 44.0),
-    (74.0, 56.0),
-    (84.0, 82.0),
-    (46.0, 108.0),
-    (14.0, 155.0),
-];
-
-fn sample_profile(u: f32) -> (f32, f32) {
-    let total_segs = PROFILE_PTS.len() - 1;
-    let scaled = u.clamp(0.0, 1.0) * total_segs as f32;
-    let idx = (scaled.floor() as usize).min(total_segs - 1);
-    let frac = (scaled - idx as f32).clamp(0.0, 1.0);
-    (
-        lerp(PROFILE_PTS[idx].0, PROFILE_PTS[idx + 1].0, frac),
-        lerp(PROFILE_PTS[idx].1, PROFILE_PTS[idx + 1].1, frac),
-    )
-}
-
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
-    let sec = local_t * 90.0;
+    let sec = local_t * 30.0;
 
-    let morph_p = ease_in_out_cubic(sub_t(sec, 0.0, 14.0));
-    let to_iris_p = ease_in_out_cubic(sub_t(sec, 46.0, 56.0));
-    let fuse_p = ease_in_out_cubic(sub_t(sec, 52.0, 65.0));
-    let collapse_p = ease_in_out_cubic(sub_t(sec, 67.0, 76.0));
-
-    let cam = Camera {
-        x: CX,
-        y: CY,
-        zoom: lerp(0.76, 1.04, morph_p) + collapse_p * 0.08,
-        rot_deg: lerp(8.0, 0.0, morph_p),
-    };
+    let cam = Camera { x: CX, y: CY, zoom: 1.0, rot_deg: 0.0 };
     let tf = cam.to_transform(pixmap.width(), pixmap.height());
 
-    draw_background(pixmap, time, 0.04 * (1.0 - collapse_p), tf);
-    draw_act_card(pixmap, "ACT VI", "THE SILICON MIRROR", sec, WHITE);
+    draw_background(pixmap, time, 0.09, tf);
+    draw_act_card(pixmap, "ACT VI", "AGENTS, BODIES & RECURSION", sec, AMBER);
 
-    // Seamless handoff of Scene 5's galaxy central glow
-    let gal_fade = 1.0 - smoothstep(1.5, 11.0, sec);
-    if gal_fade > 0.01 {
-        draw_glow_circle(pixmap, CX, CY, 340.0, PURPLE, 0.32 * gal_fade, tf);
-        draw_glow_circle(pixmap, CX, CY, 160.0, CYAN, 0.42 * gal_fade, tf);
+    // 1) 2.5..11.8s: Multi-Agent Swarm Pentagon passing task packets
+    let swarm_a = smoothstep(2.4, 3.6, sec) * (1.0 - smoothstep(10.8, 12.0, sec));
+    if swarm_a > 0.01 {
+        let names = ["PLANNER", "CODER", "CRITIC", "RESEARCH", "VERIFY"];
+        let cols = [CYAN, AMBER, CORAL, PURPLE, WHITE];
+        let mut pts = [(0.0f32, 0.0f32); 5];
+        for i in 0..5 {
+            let a = (i as f32 / 5.0) * TAU - FRAC_PI_2;
+            pts[i] = (CX + a.cos() * 270.0, CY + 20.0 + a.sin() * 230.0);
+        }
+
+        // All-to-all agent communication arcs + traveling task packets
+        for i in 0..5 {
+            for j in (i + 1)..5 {
+                draw_line(pixmap, pts[i].0, pts[i].1, pts[j].0, pts[j].1, 1.5, PURPLE, swarm_a * 0.35, true, tf);
+                let pkt = (time * 0.75 + (i * 3 + j) as f32 * 0.21).fract();
+                let px = lerp(pts[i].0, pts[j].0, pkt);
+                let py = lerp(pts[i].1, pts[j].1, pkt);
+                draw_luminous_node(pixmap, px, py, 4.0, lerp_rgb(cols[i], cols[j], pkt), swarm_a * 0.9, tf);
+            }
+        }
+
+        for i in 0..5 {
+            let (px, py) = pts[i];
+            draw_glow_circle(pixmap, px, py, 65.0, cols[i], swarm_a * 0.4, tf);
+            draw_luminous_node(pixmap, px, py, 16.0, cols[i], swarm_a, tf);
+            draw_ring(pixmap, px, py, 26.0 + (time * 3.0 + i as f32).sin().abs() * 6.0, 2.0, cols[i], swarm_a * 0.7, true, tf);
+            draw_text_centered(pixmap, names[i], px, py + 46.0, 12.0, 3.5, 1.4, cols[i], swarm_a * 0.95, tf);
+        }
+
+        draw_text_centered(pixmap, "MULTI-AGENT SWARM INTELLIGENCE", CX, 94.0, 16.0, 5.0, 1.7, CYAN, swarm_a * 0.94, tf);
     }
 
-    // Facing silhouette contours + mirror civilization stream (8..52s)
-    let profile_vis = smoothstep(7.0, 14.0, sec) * (1.0 - smoothstep(46.0, 52.0, sec));
-    if profile_vis > 0.01 {
-        let head_scale = 1.22;
-        let head_offset_x = 240.0;
-        let head_y = CY - 15.0;
+    // 2) 11.2..21.2s: 2-Link Inverse-Kinematics Robotic Arm tracing a glowing infinity curve
+    let arm_a = smoothstep(11.2, 12.4, sec) * (1.0 - smoothstep(20.0, 21.2, sec));
+    if arm_a > 0.01 {
+        let base_x = CX - 260.0;
+        let base_y = CY + 140.0;
+        let l1 = 270.0f32;
+        let l2 = 240.0f32;
 
-        // Vertical mirror plane
-        let mirror_h = 265.0 * ease_out_expo(sub_t(sec, 7.5, 15.0));
-        draw_line(pixmap, CX, head_y - mirror_h, CX, head_y + mirror_h, 2.2, WHITE, profile_vis * 0.56, true, tf);
-        draw_glow_circle(pixmap, CX, head_y, 130.0, WHITE, profile_vis * 0.14, tf);
+        // Target moving along infinity curve (lemniscate) on right
+        let t_inf = time * 1.6;
+        let tx = CX + 130.0 + t_inf.sin() * 145.0;
+        let ty = CY - 20.0 + (t_inf * 2.0).sin() * 85.0;
 
-        // Eye-to-eye reflection bridge
-        let eye_y = head_y - 48.0 * head_scale;
-        let eye_x_l = CX - head_offset_x + 52.0 * head_scale;
-        let eye_x_r = CX + head_offset_x - 52.0 * head_scale;
-        let beam_p = smoothstep(14.0, 19.0, sec);
-        if beam_p > 0.01 {
-            draw_line(pixmap, eye_x_l, eye_y, eye_x_r, eye_y, 1.8, WHITE, profile_vis * beam_p * 0.48, true, tf);
-            draw_luminous_node(pixmap, eye_x_l, eye_y, 4.5, CYAN, profile_vis * beam_p, tf);
-            draw_luminous_node(pixmap, eye_x_r, eye_y, 4.5, AMBER, profile_vis * beam_p, tf);
+        // Analytic 2-link IK
+        let dx = tx - base_x;
+        let dy = ty - base_y;
+        let dist = dx.hypot(dy).clamp((l1 - l2).abs() + 10.0, l1 + l2 - 8.0);
+        let cos_q2 = ((dist * dist - l1 * l1 - l2 * l2) / (2.0 * l1 * l2)).clamp(-1.0, 1.0);
+        let q2 = -cos_q2.acos(); // elbow-up
+        let q1 = dy.atan2(dx) - (l2 * q2.sin()).atan2(l1 + l2 * q2.cos());
+
+        let ex = base_x + q1.cos() * l1;
+        let ey = base_y + q1.sin() * l1;
+        let wx = ex + (q1 + q2).cos() * l2;
+        let wy = ey + (q1 + q2).sin() * l2;
+
+        // Draw faint glowing infinity trail
+        let segs = 64;
+        for s in 0..segs {
+            let u0 = (s as f32 / segs as f32) * TAU;
+            let u1 = ((s + 1) as f32 / segs as f32) * TAU;
+            let p0 = (CX + 130.0 + u0.sin() * 145.0, CY - 20.0 + (u0 * 2.0).sin() * 85.0);
+            let p1 = (CX + 130.0 + u1.sin() * 145.0, CY - 20.0 + (u1 * 2.0).sin() * 85.0);
+            draw_line(pixmap, p0.0, p0.1, p1.0, p1.1, 2.2, AMBER, arm_a * 0.42, true, tf);
         }
 
-        // Flowing memories from HUMAN (right) across Mirror into SILICON (left)
-        let flow_a = smoothstep(16.0, 21.0, sec) * profile_vis;
-        if flow_a > 0.01 {
-            for k in 0..16 {
-                let fk = k as f32;
-                let y_off = ((k as f32 / 15.0) - 0.5) * 240.0;
-                let p0 = (CX + head_offset_x - 20.0, head_y + y_off);
-                let p3 = (CX - head_offset_x + 20.0, head_y - y_off * 0.45);
-                let c1 = (CX + 85.0, p0.1 - (fk * 1.3 + time).sin() * 65.0);
-                let c2 = (CX - 85.0, p3.1 + (fk * 1.3 + time).cos() * 65.0);
-                draw_gradient_cubic(pixmap, p0, c1, c2, p3, 1.4, AMBER, CYAN, flow_a * 0.28, true, tf);
+        // Base pedestal
+        draw_rounded_rect(pixmap, base_x - 55.0, base_y, 110.0, 32.0, 8.0, BG_MID, arm_a * 0.85, false, tf);
+        stroke_rounded_rect(pixmap, base_x - 55.0, base_y, 110.0, 32.0, 8.0, 2.0, CYAN, arm_a * 0.85, true, tf);
 
-                let t_spark = (time * 0.38 + fk * 0.19).fract();
-                let sp = eval_cubic(p0, c1, c2, p3, t_spark);
-                draw_luminous_node(pixmap, sp.0, sp.1, 3.2, lerp_rgb(AMBER, CYAN, t_spark), flow_a * 0.85, tf);
-            }
-        }
+        // Robotic links
+        draw_line(pixmap, base_x, base_y, ex, ey, 12.0, CYAN, arm_a * 0.75, true, tf);
+        draw_line(pixmap, base_x, base_y, ex, ey, 4.0, WHITE, arm_a * 0.9, true, tf);
+        draw_line(pixmap, ex, ey, wx, wy, 9.0, PURPLE, arm_a * 0.8, true, tf);
+        draw_line(pixmap, ex, ey, wx, wy, 3.0, WHITE, arm_a * 0.9, true, tf);
 
-        for side in 0..2 {
-            let dir = if side == 0 { 1.0 } else { -1.0 };
-            let center_x = if side == 0 { CX - head_offset_x } else { CX + head_offset_x };
-            let col = if side == 0 { CYAN } else { AMBER };
-            for s in 0..(PROFILE_PTS.len() - 1) {
-                let p0 = PROFILE_PTS[s];
-                let p1 = PROFILE_PTS[s + 1];
-                draw_line(
-                    pixmap,
-                    center_x + p0.0 * dir * head_scale,
-                    head_y + p0.1 * head_scale,
-                    center_x + p1.0 * dir * head_scale,
-                    head_y + p1.1 * head_scale,
-                    2.5,
-                    col,
-                    profile_vis * 0.68,
-                    true,
-                    tf,
-                );
-            }
-        }
+        // Joints & glowing effector
+        draw_luminous_node(pixmap, base_x, base_y, 14.0, CYAN, arm_a, tf);
+        draw_luminous_node(pixmap, ex, ey, 12.0, WHITE, arm_a, tf);
+        draw_luminous_node(pixmap, wx, wy, 10.0, AMBER, arm_a, tf);
+        draw_star_flare(pixmap, wx, wy, 48.0, AMBER, arm_a * 0.9, tf);
 
-        draw_text_centered(pixmap, "SILICON", CX - head_offset_x - 10.0, head_y + 230.0, 15.0, 5.0, 1.6, CYAN, profile_vis * 0.88, tf);
-        draw_text_centered(pixmap, "HUMAN", CX + head_offset_x + 10.0, head_y + 230.0, 15.0, 5.0, 1.6, AMBER, profile_vis * 0.88, tf);
-
-        // Poetic narrative phrases above mirror
-        let phrase = if sec >= 18.0 && sec < 28.0 {
-            Some(("EVERY POEM. EVERY FEAR.", smoothstep(18.0, 19.5, sec) * (1.0 - smoothstep(26.5, 28.0, sec))))
-        } else if sec >= 28.0 && sec < 38.0 {
-            Some(("ALL OF HUMAN CIVILIZATION.", smoothstep(28.0, 29.5, sec) * (1.0 - smoothstep(36.5, 38.0, sec))))
-        } else if sec >= 38.0 && sec < 48.0 {
-            Some(("COMPRESSED INTO SAND.", smoothstep(38.0, 39.5, sec) * (1.0 - smoothstep(46.0, 48.0, sec))))
-        } else {
-            None
-        };
-        if let Some((txt, a)) = phrase {
-            if a > 0.01 {
-                draw_text_centered(pixmap, txt, CX, 92.0, 17.0, 5.5, 1.8, WHITE, a * profile_vis * 0.92, tf);
-            }
-        }
+        draw_text_centered(pixmap, "EMBODIED AI : KINEMATICS", CX, 94.0, 16.0, 5.0, 1.7, AMBER, arm_a * 0.94, tf);
     }
 
-    let count = 260usize;
-    let golden_angle = 2.3999632;
+    // 3) 20.4..30.0s: Recursive Self-Improvement Spiral (GEN 1 -> GEN 2 -> GEN 3...)
+    let rec_a = smoothstep(20.4, 21.6, sec) * (1.0 - smoothstep(28.8, 30.0, sec));
+    if rec_a > 0.01 {
+        let accel = (sec - 20.4).max(0.0);
+        let speed = 1.8 + accel * 0.85;
+        let gen_num = (1 + (accel * 0.75) as u32).min(99);
 
-    let sep = lerp(135.0, 0.0, fuse_p);
-    let ring_r = lerp(245.0, 14.0, collapse_p);
-    let particles_alpha = 1.0 - smoothstep(71.0, 76.0, sec);
-
-    if particles_alpha > 0.01 {
-        let head_scale = 1.22;
-        let head_offset_x = 240.0;
-        let head_y = CY - 15.0;
-
-        for i in 0..count {
-            let fi = i as f32;
-
-            let a_gal = fi * golden_angle + time * 0.25;
-            let r_gal = (fi + 1.0).sqrt() * 44.0;
-            let gx = CX + a_gal.cos() * r_gal;
-            let gy = CY + a_gal.sin() * r_gal * 0.86;
-
-            let is_human_half = i % 2 == 1;
-            let half_idx = i / 2;
-            let dir = if is_human_half { -1.0 } else { 1.0 };
-            let head_cx = if is_human_half { CX + head_offset_x } else { CX - head_offset_x };
-
-            let (sx_local, sy_local) = if half_idx < 90 {
-                let u = half_idx as f32 / 89.0;
-                let (px, py) = sample_profile(u);
-                let shimmer = (time * 2.5 + fi * 0.4).sin() * 2.2;
-                (px * head_scale + shimmer, py * head_scale)
-            } else {
-                let inner_idx = (half_idx - 90) as f32;
-                let ia = inner_idx * golden_angle + time * 0.2;
-                let ir = (inner_idx + 1.0).sqrt() * 13.0;
-                (-15.0 + ia.cos() * ir, -38.0 + ia.sin() * ir)
-            };
-            let prof_x = head_cx + sx_local * dir;
-            let prof_y = head_y + sy_local;
-
-            let ring_cx = if is_human_half { CX + sep } else { CX - sep };
-            let r_dir = if is_human_half { -1.0 } else { 1.0 };
-            let a_ring = (fi / count as f32) * TAU * 2.0 + time * 0.45 * r_dir;
-            let jitter = (hash_f32(i as u32 * 19 + 5) - 0.5) * 34.0 * (1.0 - fuse_p * 0.7);
-            let rx = ring_cx + a_ring.cos() * (ring_r + jitter);
-            let ry = CY + a_ring.sin() * (ring_r + jitter);
-
-            let mid_x = lerp(gx, prof_x, morph_p);
-            let mid_y = lerp(gy, prof_y, morph_p);
-            let px = lerp(mid_x, rx, to_iris_p);
-            let py = lerp(mid_y, ry, to_iris_p);
-
-            let gal_col = match i % 3 {
-                0 => CYAN,
-                1 => AMBER,
-                _ => PURPLE,
-            };
-            let target_col = if is_human_half { AMBER } else { CYAN };
-            let dual_col = lerp_rgb(gal_col, target_col, smoothstep(0.0, 9.0, sec));
-            let col = lerp_rgb(dual_col, WHITE, collapse_p * 0.75);
-
-            let gal_pr = lerp(2.2, 5.2, 1.0 - fi / count as f32);
-            let pr = lerp(lerp(gal_pr, 3.6, smoothstep(0.0, 9.0, sec)), 2.2, collapse_p);
-
-            if gal_fade > 0.01 && i >= 13 && i % 2 == 0 {
-                let fi_prev = (i - 13) as f32;
-                let a2 = fi_prev * golden_angle + time * 0.25;
-                let r2 = (fi_prev + 1.0).sqrt() * 44.0;
-                let px2 = CX + a2.cos() * r2;
-                let py2 = CY + a2.sin() * r2 * 0.86;
-                draw_line(pixmap, px, py, px2, py2, 1.1, gal_col, gal_fade * 0.22, true, tf);
-            }
-
-            draw_luminous_node(pixmap, px, py, pr, col, particles_alpha * 0.88, tf);
+        for ring in 0..4 {
+            let fr = ring as f32;
+            let r = 85.0 + fr * 62.0;
+            let a = time * speed * (if ring % 2 == 0 { 1.0 } else { -1.3 }) + fr;
+            let col = match ring % 3 { 0 => CYAN, 1 => AMBER, _ => PURPLE };
+            draw_arc(pixmap, CX, CY, r, a, a + PI * 1.45, 3.8, col, rec_a * 0.85, true, tf);
+            let tip_x = CX + (a + PI * 1.45).cos() * r;
+            let tip_y = CY + (a + PI * 1.45).sin() * r;
+            draw_luminous_node(pixmap, tip_x, tip_y, 6.0, WHITE, rec_a, tf);
         }
+
+        draw_glow_circle(pixmap, CX, CY, 115.0, WHITE, rec_a * 0.45, tf);
+        draw_text_centered(pixmap, &format!("GEN {gen_num}"), CX, CY, 22.0, 6.0, 2.0, WHITE, rec_a, tf);
+        draw_text_centered(pixmap, "RECURSIVE SELF-IMPROVEMENT", CX, 94.0, 16.0, 5.0, 1.7, WHITE, rec_a * 0.94, tf);
     }
 
-    // Unified Cybernetic Eye / Iris (48..76s)
-    let iris_in = smoothstep(48.0, 54.0, sec) * (1.0 - smoothstep(71.5, 76.5, sec));
-    if iris_in > 0.01 {
-        let left_cx = CX - sep;
-        let right_cx = CX + sep;
+    draw_scene_caption(pixmap, "ACT VI : AGENTS, BODIES & RECURSION", smoothstep(2.5, 4.0, sec) * (1.0 - smoothstep(28.5, 29.8, sec)), WHITE);
+    draw_vignette(pixmap, 0.46);
 
-        draw_glow_circle(pixmap, left_cx, CY, ring_r * 1.45, CYAN, 0.30 * iris_in, tf);
-        draw_glow_circle(pixmap, right_cx, CY, ring_r * 1.45, AMBER, 0.30 * iris_in, tf);
-
-        let mirror_a = smoothstep(49.0, 55.0, sec) * (1.0 - collapse_p) * iris_in;
-        if mirror_a > 0.01 {
-            let axis_h = ring_r * 1.32;
-            draw_line(pixmap, CX, CY - axis_h, CX, CY + axis_h, 1.6, WHITE, mirror_a * 0.38, true, tf);
-        }
-
-        let stroke_w = lerp(3.8, 5.5, fuse_p) * (1.0 - collapse_p * 0.4);
-        draw_ring(pixmap, left_cx, CY, ring_r, stroke_w, lerp_rgb(CYAN, WHITE, collapse_p * 0.6), iris_in * 0.9, true, tf);
-        draw_ring(pixmap, right_cx, CY, ring_r, stroke_w, lerp_rgb(AMBER, WHITE, collapse_p * 0.6), iris_in * 0.9, true, tf);
-
-        let filaments = 48;
-        let fil_a = iris_in * smoothstep(51.0, 56.0, sec) * (1.0 - collapse_p);
-        if fil_a > 0.01 {
-            for f in 0..filaments {
-                let a = (f as f32 / filaments as f32) * TAU + time * 0.14;
-                let inner_r = ring_r * 0.42;
-                let outer_r = ring_r * (0.94 + 0.05 * (a * 6.0 + time * 2.0).sin());
-                let col = if a.cos() < 0.0 { CYAN } else { AMBER };
-                draw_line(pixmap, CX + a.cos() * inner_r, CY + a.sin() * inner_r, CX + a.cos() * outer_r, CY + a.sin() * outer_r, 1.3, col, fil_a * 0.48, true, tf);
-            }
-
-            for t_i in 0..24 {
-                let a = (t_i as f32 / 24.0) * TAU - time * 0.18;
-                let r_in = ring_r * 1.06;
-                let r_out = ring_r * (if t_i % 3 == 0 { 1.15 } else { 1.10 });
-                let col = if a.cos() < 0.0 { CYAN } else { AMBER };
-                draw_line(pixmap, CX + a.cos() * r_in, CY + a.sin() * r_in, CX + a.cos() * r_out, CY + a.sin() * r_out, 1.5, col, fil_a * 0.55, true, tf);
-            }
-        }
-
-        // Single opening pixel reflected in the pupil center
-        if fuse_p > 0.6 {
-            draw_luminous_node(pixmap, CX, CY, 4.0 * (fuse_p - 0.6) / 0.4, WHITE, iris_in * (1.0 - collapse_p), tf);
-        }
-
-        let arc_r = ring_r * 1.22;
-        draw_arc(pixmap, CX, CY, arc_r, -FRAC_PI_2 - 0.9, -FRAC_PI_2 + 0.9, 2.0, CYAN, iris_in * (1.0 - collapse_p) * 0.62, true, tf);
-        draw_arc(pixmap, CX, CY, arc_r, FRAC_PI_2 - 0.9, FRAC_PI_2 + 0.9, 2.0, AMBER, iris_in * (1.0 - collapse_p) * 0.62, true, tf);
+    let intro = 1.0 - smoothstep(0.0, 0.6, sec);
+    if intro > 0.005 {
+        draw_screen_overlay(pixmap, BG_DEEP, intro * 0.9, false);
     }
-
-    // Grand Finale Title & End Screen Fade (69..90s)
-    let ember_in = smoothstep(69.0, 74.0, sec);
-    let final_fade = 1.0 - smoothstep(85.0, 88.5, sec);
-
-    if ember_in > 0.01 && final_fade > 0.005 {
-        let pulse = 1.0 + 0.14 * (time * 3.8).sin();
-        let core_r = lerp(24.0, 12.0, collapse_p) * pulse;
-
-        let line_half = 260.0 * ease_out_expo(sub_t(sec, 72.0, 76.5)) * final_fade;
-        draw_line(pixmap, CX - line_half, CY + 46.0, CX + line_half, CY + 46.0, 1.6, lerp_rgb(CYAN, AMBER, 0.5), 0.7 * final_fade, true, tf);
-        draw_anamorphic_flare(pixmap, CX, CY, 380.0 * ember_in * final_fade, 2.2, WHITE, 0.55 * ember_in * final_fade, tf);
-        draw_star_flare(pixmap, CX, CY, 48.0 * pulse, CYAN, 0.65 * ember_in * final_fade, tf);
-
-        let title_in = smoothstep(73.0, 76.5, sec);
-        if title_in > 0.01 {
-            draw_glow_circle(pixmap, CX, CY + 84.0, 100.0, CYAN, 0.16 * title_in * final_fade, tf);
-            draw_text_centered(pixmap, "SILICON MIRROR", CX, CY + 84.0, 24.0, 11.5, 2.1, WHITE, title_in * final_fade * 0.96, tf);
-            draw_text_centered(
-                pixmap,
-                "WE BUILT IT IN OUR IMAGE",
-                CX,
-                CY + 132.0,
-                12.0,
-                4.5,
-                1.4,
-                lerp_rgb(CYAN, AMBER, 0.5),
-                title_in * final_fade * 0.80,
-                tf,
-            );
-
-            let q_in = smoothstep(78.5, 81.0, sec);
-            if q_in > 0.01 {
-                draw_text_centered(
-                    pixmap,
-                    "DO WE LIKE WHAT WE SEE?",
-                    CX,
-                    CY + 190.0,
-                    14.0,
-                    5.0,
-                    1.5,
-                    AMBER,
-                    q_in * final_fade * 0.90,
-                    tf,
-                );
-            }
-        }
-
-        draw_glow_circle(pixmap, CX, CY, 125.0 * pulse, WHITE, 0.58 * ember_in * final_fade, tf);
-        draw_luminous_node(pixmap, CX, CY, core_r, WHITE, ember_in * final_fade, tf);
-        draw_ring(pixmap, CX, CY, core_r * 2.4 + (sec - 74.0).max(0.0) * 10.0, 1.5, CYAN, 0.35 * ember_in * final_fade, true, tf);
-    }
-
-    let cap_a = smoothstep(6.0, 8.0, sec) * (1.0 - smoothstep(68.0, 71.0, sec));
-    draw_scene_caption(pixmap, "ACT VI : THE SILICON MIRROR", cap_a, WHITE);
-
-    draw_vignette(pixmap, 0.5);
-
-    let black_out = smoothstep(86.0, 89.2, sec);
-    if black_out > 0.005 {
-        draw_screen_overlay(pixmap, (0, 0, 0), black_out, false);
+    let outro = smoothstep(28.8, 30.0, sec);
+    if outro > 0.005 {
+        draw_screen_overlay(pixmap, BG_DEEP, outro * 0.9, false);
     }
 }

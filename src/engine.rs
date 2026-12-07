@@ -1377,6 +1377,9 @@ fn push_glyph(pb: &mut PathBuilder, ch: char, ox: f32, oy: f32, gw: f32, gh: f32
         '\'' => {
             seg(pb, &[(0.52, 0.0), (0.46, 0.24)]);
         }
+        '|' => {
+            seg(pb, &[(0.5, 0.0), (0.5, 1.0)]);
+        }
         _ => {}
     }
 }

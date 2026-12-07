@@ -5,3 +5,6 @@ pub mod scene3;
 pub mod scene4;
 pub mod scene5;
 pub mod scene6;
+pub mod scene7;
+pub mod scene8;
+pub mod scene9;

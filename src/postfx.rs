@@ -3,61 +3,59 @@ use tiny_skia::Pixmap;
 
 #[inline]
 pub fn bloom_for_time(t: f32) -> f32 {
-    // Boost bloom during high-energy transitions across the 540s timeline
-    let f0 = smoothstep(19.4, 20.0, t) * (1.0 - smoothstep(20.0, 21.0, t));
-    let f3 = smoothstep(282.0, 285.0, t) * (1.0 - smoothstep(285.0, 287.0, t));
-    let f4 = smoothstep(362.0, 365.0, t) * (1.0 - smoothstep(365.0, 368.0, t));
+    let f0 = smoothstep(18.6, 19.0, t) * (1.0 - smoothstep(19.0, 20.0, t));
+    let f3 = smoothstep(112.5, 114.0, t) * (1.0 - smoothstep(114.0, 115.5, t));
+    let f4 = smoothstep(142.5, 144.0, t) * (1.0 - smoothstep(144.0, 146.0, t));
     0.42 + (f0 + f3 + f4) * 0.25
 }
 
 #[inline]
 pub fn chroma_for_time(t: f32) -> f32 {
-    // Cold Open flash (20.0s)
-    let c0 = smoothstep(19.4, 20.0, t) * (1.0 - smoothstep(20.0, 21.0, t)) * 6.5;
+    // Cold Open flash (19.0s)
+    let c0 = smoothstep(18.6, 19.0, t) * (1.0 - smoothstep(19.0, 20.0, t)) * 6.5;
 
-    // Act I: IF/ELSE shatter (71.0s)
-    let c1 = smoothstep(70.5, 71.5, t) * (1.0 - smoothstep(72.5, 75.0, t)) * 6.0;
+    // Act I: IF/ELSE shatter (41.5s)
+    let c1 = smoothstep(41.0, 42.0, t) * (1.0 - smoothstep(42.5, 44.0, t)) * 6.0;
 
-    // Act II: QUEEN vector discovery (177.5s)
-    let c2 = smoothstep(177.0, 178.0, t) * (1.0 - smoothstep(179.5, 181.5, t)) * 4.0;
+    // Act II: QUEEN discovery (79.0s)
+    let c2 = smoothstep(78.5, 79.5, t) * (1.0 - smoothstep(80.5, 82.0, t)) * 4.2;
 
-    // Act III: 3 error impacts (210.5s, 223.0s, 234.5s) & Grokking snap (258.0s) & Supernova (285.0s)
-    let err_ts = [210.5f32, 223.0, 234.5, 258.0];
+    // Act III: 2 error impacts (100.5s, 104.5s), Grokking snap (108.5s), Supernova (114.0s)
     let mut c3 = 0.0f32;
-    for &et in &err_ts {
+    for &et in &[100.5f32, 104.5, 108.5] {
         let dt = t - et;
-        if dt >= 0.0 && dt < 1.5 {
-            c3 += (-dt * 4.0).exp() * 9.0;
+        if dt >= 0.0 && dt < 1.2 {
+            c3 += (-dt * 4.5).exp() * 9.0;
         }
     }
-    let c3_flash = smoothstep(282.5, 285.0, t) * (1.0 - smoothstep(285.0, 286.5, t)) * 7.5;
+    let c3_flash = smoothstep(112.5, 114.0, t) * (1.0 - smoothstep(114.0, 115.2, t)) * 7.5;
 
-    // Act IV: Singularity burst (365.0s)
-    let c4 = smoothstep(362.5, 365.0, t) * (1.0 - smoothstep(365.0, 367.5, t)) * 9.5;
+    // Act IV: Scaling Singularity (144.0s)
+    let c4 = smoothstep(142.5, 144.0, t) * (1.0 - smoothstep(144.0, 146.0, t)) * 9.5;
 
-    // Act V: Shadow Dark Twist glitch bursts (405..428s)
-    let s5_hit = if t >= 405.0 && t <= 408.0 {
-        (-(t - 405.0) * 2.2).exp() * 10.5
-    } else if t >= 408.0 && t <= 428.0 && (t * 6.5).fract() < 0.12 {
+    // Act VII: Shadow & Hallucination glitch bursts (206..224s)
+    let s7_hit = if t >= 206.5 && t <= 209.5 {
+        (-(t - 206.5) * 2.2).exp() * 10.5
+    } else if t >= 214.0 && t <= 224.0 && (t * 6.5).fract() < 0.14 {
         6.5
     } else {
         0.0
     };
 
-    // Act VI: Iris fusion peak (508..516s)
-    let c6 = smoothstep(506.0, 511.0, t) * (1.0 - smoothstep(511.0, 516.0, t)) * 4.2;
+    // Act IX: Iris fusion peak (284..290s)
+    let c9 = smoothstep(283.0, 286.0, t) * (1.0 - smoothstep(286.0, 290.0, t)) * 4.2;
 
-    c0 + c1 + c2 + c3 + c3_flash + c4 + s5_hit + c6
+    c0 + c1 + c2 + c3 + c3_flash + c4 + s7_hit + c9
 }
 
 #[inline]
 pub fn glitch_for_time(t: f32) -> f32 {
-    if t >= 19.6 && t <= 20.2 {
+    if t >= 18.7 && t <= 19.2 {
         0.7
-    } else if t >= 405.0 && t <= 407.2 {
+    } else if t >= 206.5 && t <= 209.2 {
         1.0
-    } else if t >= 412.0 && t <= 427.0 && (t * 5.7).fract() < 0.09 {
-        0.65
+    } else if t >= 215.0 && t <= 224.0 && (t * 5.7).fract() < 0.10 {
+        0.7
     } else {
         0.0
     }
@@ -132,7 +130,7 @@ pub fn apply_post_fx(
 
     let data = pixmap.data_mut();
 
-    // 0. Optional Horizontal Glitch Band Slicing (Shadow twist / Cold open shock)
+    // 0. Optional Horizontal Glitch Band Slicing
     if glitch_amount > 0.05 {
         let band_h = (h / 26).max(4);
         let max_shift = ((w as f32 * 0.025) * glitch_amount) as isize;

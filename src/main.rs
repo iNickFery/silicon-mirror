@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 use tiny_skia::Pixmap;
 
-const DURATION_SECS: f32 = 540.0;
+const DURATION_SECS: f32 = 300.0;
 
 struct Config {
     width: u32,
@@ -110,20 +110,26 @@ fn render_frame_bytes(frame: u32, fps: u32, width: u32, height: u32) -> Vec<u8> 
     let mut pixmap = Pixmap::new(width, height).expect("Failed to allocate Pixmap");
     let t = frame as f32 / fps as f32;
 
-    if t < 35.0 {
-        scenes::scene0::render(&mut pixmap, (t / 35.0).clamp(0.0, 1.0), t);
-    } else if t < 105.0 {
-        scenes::scene1::render(&mut pixmap, ((t - 35.0) / 70.0).clamp(0.0, 1.0), t);
-    } else if t < 190.0 {
-        scenes::scene2::render(&mut pixmap, ((t - 105.0) / 85.0).clamp(0.0, 1.0), t);
-    } else if t < 285.0 {
-        scenes::scene3::render(&mut pixmap, ((t - 190.0) / 95.0).clamp(0.0, 1.0), t);
-    } else if t < 365.0 {
-        scenes::scene4::render(&mut pixmap, ((t - 285.0) / 80.0).clamp(0.0, 1.0), t);
-    } else if t < 450.0 {
-        scenes::scene5::render(&mut pixmap, ((t - 365.0) / 85.0).clamp(0.0, 1.0), t);
+    if t < 24.0 {
+        scenes::scene0::render(&mut pixmap, (t / 24.0).clamp(0.0, 1.0), t);
+    } else if t < 54.0 {
+        scenes::scene1::render(&mut pixmap, ((t - 24.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 84.0 {
+        scenes::scene2::render(&mut pixmap, ((t - 54.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 114.0 {
+        scenes::scene3::render(&mut pixmap, ((t - 84.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 144.0 {
+        scenes::scene4::render(&mut pixmap, ((t - 114.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 174.0 {
+        scenes::scene5::render(&mut pixmap, ((t - 144.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 204.0 {
+        scenes::scene6::render(&mut pixmap, ((t - 174.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 234.0 {
+        scenes::scene7::render(&mut pixmap, ((t - 204.0) / 30.0).clamp(0.0, 1.0), t);
+    } else if t < 264.0 {
+        scenes::scene8::render(&mut pixmap, ((t - 234.0) / 30.0).clamp(0.0, 1.0), t);
     } else {
-        scenes::scene6::render(&mut pixmap, ((t - 450.0) / 90.0).clamp(0.0, 1.0), t);
+        scenes::scene9::render(&mut pixmap, ((t - 264.0) / 36.0).clamp(0.0, 1.0), t);
     }
 
     postfx::apply_post_fx(
