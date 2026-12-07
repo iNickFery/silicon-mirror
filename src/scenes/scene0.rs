@@ -27,6 +27,12 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_solid_circle(pixmap, CX, CY - 30.0, 22.0 * pop, KZ_GOLD, desert_a, false, tf);
         draw_solid_circle(pixmap, CX - 6.0, CY - 36.0, 7.0 * pop, KZ_CREAM, desert_a * 0.9, false, tf);
 
+        // Hero runs up to inspect the glowing grain of sand!
+        let run_p = ease_out_cubic(sub_t(sec, 0.4, 2.6));
+        let hero_x = lerp(CX - 380.0, CX - 95.0, run_p);
+        let hero_pose = if sec < 2.6 { HeroPose::Run } else { HeroPose::Idle };
+        draw_ab_hero(pixmap, hero_x, 680.0, 1.4, KZ_ORANGE, hero_pose, time * 11.0, true, desert_a, tf);
+
         draw_text_typewriter(
             pixmap,
             "IT STARTED WITH SAND.",
@@ -76,6 +82,8 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             draw_solid_circle(pixmap, sx, sy, 18.0 + fs * 6.0, KZ_CREAM, rkt_a * (0.45 - fs * 0.06), false, tf);
         }
         draw_kz_rocket(pixmap, rx, ry, 1.35, time, rkt_a, tf);
+        // Hero riding the rocket!
+        draw_ab_hero(pixmap, rx - 38.0, ry - 15.0, 0.95, KZ_ORANGE, HeroPose::Jump, time * 8.0, true, rkt_a, tf);
         draw_text_centered(pixmap, "A LEAP IN INTELLIGENCE", CX, 110.0, 18.0, 5.5, 2.0, KZ_GOLD, rkt_a, tf);
     }
 

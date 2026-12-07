@@ -114,6 +114,12 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         if v2 > 0.01 {
             draw_arrow(pixmap, p_king.0, p_king.1, lerp(p_king.0, p_queen.0, v2), lerp(p_king.1, p_queen.1, v2), 5.5, 16.0, KZ_GOLD, space_a, tf);
         }
+        // Alan Becker Hero pushing the vector arrow from MAN->WOMAN up onto KING->QUEEN!
+        let carry_p = ease_in_out_cubic(sub_t(sec, 21.5, 25.0));
+        let hx = lerp(p_man.0 - 40.0, p_king.0 - 45.0, carry_p);
+        let hy = lerp(p_man.1 - 10.0, p_king.1 - 10.0, carry_p);
+        let hpose = if sec > 25.2 { HeroPose::Jump } else { HeroPose::Push };
+        draw_ab_hero(pixmap, hx, hy, 1.0, KZ_ORANGE, hpose, time * 8.0, true, space_a, tf);
 
         // Illustrated Nodes!
         let m_vis = smoothstep(17.2, 18.4, sec);

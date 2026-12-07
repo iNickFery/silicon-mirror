@@ -49,6 +49,9 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             draw_solid_circle(pixmap, px, py, 11.0, KZ_CORAL, swarm_a * 0.9, false, tf);
             draw_solid_circle(pixmap, px - 3.0, py - 3.0, 3.5, KZ_CREAM, swarm_a * 0.7, false, tf);
         }
+        // Hero sprinting away from the runaway swarm!
+        let run_x = lerp(CX + 260.0, VIRTUAL_W - 220.0, sub_t(sec, 12.0, 20.0));
+        draw_ab_hero(pixmap, run_x, CY + 190.0, 1.25, KZ_ORANGE, HeroPose::Run, time * 16.0, true, swarm_a, tf);
         draw_text_centered(pixmap, "UNALIGNED : RUNAWAY GOAL", CX, 100.0, 18.0, 5.5, 2.0, KZ_CORAL, swarm_a, tf);
     }
 
@@ -75,7 +78,8 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         }
 
         draw_kz_horizon(pixmap, 810.0, 2200.0, KZ_MINT, (20, 95, 76), align_a, tf);
-        draw_kz_character(pixmap, 210.0, 740.0, 1.25, KZ_BLUE, false, time * 2.5, true, align_a, tf);
+        // Hero raising a glowing Teal Alignment Shield to calm the swarm!
+        draw_ab_hero(pixmap, 320.0, 748.0, 1.35, KZ_ORANGE, HeroPose::Shield, time * 3.0, true, align_a, tf);
         draw_kz_character(pixmap, VIRTUAL_W - 210.0, 740.0, 1.25, KZ_GOLD, false, -time * 2.5, false, align_a, tf);
 
         draw_text_centered(pixmap, "HUMAN ALIGNMENT & SAFETY", CX, 100.0, 18.0, 5.5, 2.0, KZ_TEAL, align_a, tf);

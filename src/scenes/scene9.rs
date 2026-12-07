@@ -23,15 +23,19 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_glow_circle(pixmap, CX, CY - 30.0, 180.0, KZ_CREAM, mirror_a * 0.25, tf);
         draw_line(pixmap, CX, CY + 230.0 - mh * 1.4, CX, CY + 230.0, 6.0, KZ_CREAM, mirror_a * 0.9, false, tf);
 
-        // Symmetrical Human (right) & AI Robot (left) waving identically across the mirror!
-        let walk_in = ease_out_cubic(sub_t(sec, 3.2, 6.5));
-        let sep = lerp(340.0, 220.0, walk_in);
-        let wave = time * 3.0;
-        draw_kz_character(pixmap, CX - sep, 705.0, 1.45, KZ_TEAL, true, wave, true, mirror_a, tf);
-        draw_kz_character(pixmap, CX + sep, 705.0, 1.45, KZ_GOLD, false, wave, false, mirror_a, tf);
+        // Symmetrical Human (right) & AI (left) walking up to touch hands across the Mirror!
+        let walk_in = ease_in_out_cubic(sub_t(sec, 4.0, 12.0));
+        let sep = lerp(240.0, 56.0, walk_in);
+        let pose = if walk_in < 0.88 { HeroPose::Run } else { HeroPose::TouchMirror };
+        draw_ab_hero(pixmap, CX - sep, 710.0, 1.45, KZ_TEAL, pose, time * 9.0, true, mirror_a, tf);
+        draw_ab_hero(pixmap, CX + sep, 710.0, 1.45, KZ_ORANGE, pose, time * 9.0, false, mirror_a, tf);
+        if walk_in > 0.88 {
+            // Luminous spark where Human & AI hands touch at CX!
+            draw_star_flare(pixmap, CX, 666.0, 52.0 * (walk_in - 0.88) / 0.12, KZ_GOLD, mirror_a, tf);
+        }
 
-        draw_text_centered(pixmap, "SILICON", CX - sep, 845.0, 14.0, 4.0, 1.6, KZ_TEAL, mirror_a, tf);
-        draw_text_centered(pixmap, "HUMAN", CX + sep, 845.0, 14.0, 4.0, 1.6, KZ_GOLD, mirror_a, tf);
+        draw_text_centered(pixmap, "SILICON", CX - 200.0, 845.0, 14.0, 4.0, 1.6, KZ_TEAL, mirror_a, tf);
+        draw_text_centered(pixmap, "HUMAN", CX + 200.0, 845.0, 14.0, 4.0, 1.6, KZ_ORANGE, mirror_a, tf);
 
         // Colorful books, stars & memories flowing from Humanity into Silicon!
         let flow_a = smoothstep(5.5, 7.5, sec) * mirror_a;

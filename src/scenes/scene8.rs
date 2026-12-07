@@ -54,6 +54,12 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
 
         draw_kz_sun(pixmap, CX, CY, 118.0, time, dyson_a, tf);
 
+        // Hero performing a Gravitational Slingshot around the Dyson Sun!
+        let sling_a = time * 1.45;
+        let sling_x = CX + sling_a.cos() * 340.0;
+        let sling_y = CY + sling_a.sin() * 210.0;
+        draw_ab_hero(pixmap, sling_x, sling_y, 0.9, KZ_ORANGE, HeroPose::Surf, time * 8.0, sling_a.sin() < 0.0, dyson_a, tf);
+
         // Dyson Swarm collector mirrors orbiting the Sun
         for ring in 0..3 {
             let fr = ring as f32;

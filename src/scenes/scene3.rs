@@ -101,7 +101,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             }
         }
 
-        // Rolling glowing ball finding the golden valley
+        // Rolling glowing ball + Hero surfing down the 3D Loss Landscape!
         let roll_p = ease_in_out_cubic(sub_t(sec, 3.8, 11.2));
         let bx = lerp(-180.0, 85.0, roll_p) + (roll_p * PI * 3.0).sin() * 28.0 * (1.0 - roll_p);
         let bz = lerp(-140.0, 60.0, roll_p);
@@ -110,6 +110,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_glow_circle(pixmap, ball.0, ball.1, 70.0, KZ_GOLD, terrain_a * 0.65, tf);
         draw_solid_circle(pixmap, ball.0, ball.1, 18.0, KZ_GOLD, terrain_a, false, tf);
         draw_solid_circle(pixmap, ball.0 - 5.0, ball.1 - 5.0, 6.0, KZ_CREAM, terrain_a, false, tf);
+        draw_ab_hero(pixmap, ball.0, ball.1 - 44.0, 0.95, KZ_ORANGE, if roll_p > 0.94 { HeroPose::Jump } else { HeroPose::Surf }, time * 6.0, true, terrain_a, tf);
 
         draw_text_centered(pixmap, "FINDING THE VALLEY OF TRUTH", CX, 96.0, 18.0, 5.5, 2.0, KZ_GOLD, terrain_a, tf);
     }

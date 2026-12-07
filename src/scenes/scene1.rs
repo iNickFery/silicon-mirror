@@ -54,7 +54,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_solid_gear(pixmap, CX + 80.0, CY - 40.0, 95.0 * pop, 8, -time * 1.2 + 0.3, KZ_TEAL, gear_a, tf);
         draw_solid_gear(pixmap, CX + 210.0, CY + 115.0, 110.0 * pop, 10, time * 0.96, KZ_CORAL, gear_a, tf);
         draw_kz_horizon(pixmap, 810.0, 2100.0, KZ_NAVY, (10, 14, 34), gear_a, tf);
-        draw_kz_character(pixmap, CX - 340.0, 750.0, 1.2, KZ_BLUE, false, time * 3.0, true, gear_a, tf);
+        draw_ab_hero(pixmap, CX - 345.0, 745.0, 1.45, KZ_ORANGE, HeroPose::Push, time * 8.0, true, gear_a, tf);
         draw_text_centered(pixmap, "MECHANICAL LOGIC", CX, 110.0, 18.0, 5.5, 2.0, KZ_GOLD, gear_a, tf);
     }
 
@@ -75,6 +75,7 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             draw_text_centered(pixmap, bit, cx_c, CY, 30.0, 2.0, 2.6, KZ_NAVY, tape_a, tf);
         }
         draw_hud_brackets(pixmap, CX - 64.0, CY - 78.0, 128.0, 156.0, 22.0, 3.0, KZ_CREAM, tape_a, tf);
+        draw_ab_hero(pixmap, CX, CY - 110.0, 1.15, KZ_ORANGE, HeroPose::Run, time * 14.0, true, tape_a, tf);
         draw_kz_character(pixmap, CX, CY + 195.0, 1.15, KZ_TEAL, true, time * 4.0, true, tape_a, tf);
         draw_text_centered(pixmap, "TURING TAPE : 0 AND 1", CX, 110.0, 18.0, 5.5, 2.0, KZ_TEAL, tape_a, tf);
     }
@@ -159,6 +160,13 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
             let stroke = Stroke { width: 5.0, line_cap: LineCap::Round, ..Stroke::default() };
             pixmap.stroke_path(&p, &paint, &stroke, tf, None);
         }
+        draw_line(pixmap, nx + 44.0, ny, gx - 20.0, ny, 2.5, KZ_GOLD, neur_a * 0.75, false, tf);
+        // Hero surfing up the Sigmoid Activation curve!
+        let surf_u = draw_p;
+        let sx_h = gx + surf_u * gw;
+        let sx_v = lerp(-6.0, 6.0, surf_u);
+        let sy_h = (gy + gh * 0.45) - (1.0 / (1.0 + (-sx_v).exp())) * (gh * 0.9) - 48.0;
+        draw_ab_hero(pixmap, sx_h, sy_h, 0.95, KZ_ORANGE, HeroPose::Surf, time * 6.0, true, neur_a, tf);
         draw_text_centered(pixmap, "THE ARTIFICIAL NEURON", CX, 110.0, 18.0, 5.5, 2.0, KZ_GOLD, neur_a, tf);
     }
 

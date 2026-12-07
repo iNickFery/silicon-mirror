@@ -532,3 +532,177 @@ pub fn draw_kz_wipe(pixmap: &mut Pixmap, progress: f32, rgb: (u8, u8, u8)) {
     let r = ease_in_out_cubic(progress) * max_r;
     draw_solid_circle(pixmap, w * 0.5, h * 0.5, r, rgb, 1.0, false, Transform::identity());
 }
+
+#[derive(Clone, Copy)]
+pub enum HeroPose {
+    Idle,
+    Run,
+    Jump,
+    Surf,
+    Push,
+    Shield,
+    TouchMirror,
+}
+
+pub fn draw_ab_hero(
+    pixmap: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    scale: f32,
+    col: (u8, u8, u8),
+    pose: HeroPose,
+    phase: f32,
+    facing_right: bool,
+    alpha: f32,
+    tf: Transform,
+) {
+    if alpha <= 0.005 || scale <= 0.02 {
+        return;
+    }
+    let s = scale;
+    let d = if facing_right { 1.0 } else { -1.0 };
+    let sw = 7.5 * s;
+
+    let (lean, hip_y, l_knee, l_foot, r_knee, r_foot, l_elbow, l_hand, r_elbow, r_hand) = match pose {
+        HeroPose::Idle => {
+            let b = phase.sin() * 2.5 * s;
+            (
+                0.0,
+                cy + b,
+                (-8.0 * d, 22.0),
+                (-12.0 * d, 44.0),
+                (10.0 * d, 22.0),
+                (12.0 * d, 44.0),
+                (-16.0 * d, -12.0),
+                (-22.0 * d, 6.0),
+                (16.0 * d, -12.0),
+                (24.0 * d, -2.0 + phase.cos() * 4.0),
+            )
+        }
+        HeroPose::Run => {
+            let cyc = phase;
+            let s1 = cyc.sin();
+            let c1 = cyc.cos();
+            let bob = (cyc * 2.0).sin().abs() * -6.0 * s;
+            (
+                10.0 * d,
+                cy + bob,
+                (s1 * 18.0 * d, 20.0 - c1.max(0.0) * 8.0),
+                (s1 * 28.0 * d - 8.0 * d, 40.0 - s1.max(0.0) * 14.0),
+                (-s1 * 18.0 * d, 20.0 - (-c1).max(0.0) * 8.0),
+                (-s1 * 28.0 * d - 8.0 * d, 40.0 - (-s1).max(0.0) * 14.0),
+                (-s1 * 18.0 * d, -14.0),
+                (-s1 * 28.0 * d + 6.0 * d, -28.0),
+                (s1 * 18.0 * d, -14.0),
+                (s1 * 28.0 * d + 6.0 * d, -28.0),
+            )
+        }
+        HeroPose::Jump => {
+            (
+                6.0 * d,
+                cy - 8.0 * s,
+                (-16.0 * d, 14.0),
+                (-26.0 * d, 28.0),
+                (18.0 * d, 10.0),
+                (10.0 * d, 26.0),
+                (-22.0 * d, -34.0),
+                (-30.0 * d, -52.0),
+                (22.0 * d, -36.0),
+                (30.0 * d, -54.0),
+            )
+        }
+        HeroPose::Surf => {
+            let sway = phase.sin() * 4.0;
+            (
+                8.0 * d,
+                cy + 4.0 * s,
+                (-18.0 * d, 16.0),
+                (-20.0 * d, 34.0),
+                (16.0 * d, 18.0),
+                (18.0 * d, 34.0),
+                (-24.0 * d, -28.0 + sway),
+                (-42.0 * d, -32.0 + sway),
+                (24.0 * d, -24.0 - sway),
+                (44.0 * d, -28.0 - sway),
+            )
+        }
+        HeroPose::Push => {
+            let strain = phase.sin() * 2.0;
+            (
+                16.0 * d,
+                cy + 4.0 * s,
+                (-14.0 * d, 22.0),
+                (-26.0 * d, 42.0),
+                (14.0 * d, 20.0),
+                (8.0 * d, 42.0),
+                (22.0 * d, -26.0 + strain),
+                (44.0 * d, -24.0 + strain),
+                (24.0 * d, -16.0 - strain),
+                (46.0 * d, -18.0 - strain),
+            )
+        }
+        HeroPose::Shield => {
+            (
+                -4.0 * d,
+                cy + 2.0 * s,
+                (-18.0 * d, 22.0),
+                (-24.0 * d, 44.0),
+                (16.0 * d, 20.0),
+                (18.0 * d, 44.0),
+                (-18.0 * d, -18.0),
+                (-26.0 * d, -4.0),
+                (22.0 * d, -26.0),
+                (42.0 * d, -28.0),
+            )
+        }
+        HeroPose::TouchMirror => {
+            (
+                4.0 * d,
+                cy,
+                (-10.0 * d, 22.0),
+                (-12.0 * d, 44.0),
+                (10.0 * d, 22.0),
+                (12.0 * d, 44.0),
+                (-16.0 * d, -14.0),
+                (-22.0 * d, 4.0),
+                (22.0 * d, -28.0),
+                (46.0 * d, -30.0),
+            )
+        }
+    };
+
+    let hip = (cx, hip_y);
+    let shoulder = (cx + lean * s, hip_y - 32.0 * s);
+    let head = (shoulder.0 + lean * 0.35 * s, shoulder.1 - 18.0 * s);
+
+    draw_glow_circle(pixmap, shoulder.0, shoulder.1, 68.0 * s, col, alpha * 0.28, tf);
+
+    // Back leg & arm (slightly darker for depth!)
+    let dark = lerp_rgb(col, KZ_NAVY, 0.28);
+    draw_line(pixmap, hip.0, hip.1, hip.0 + l_knee.0 * s, hip.1 + l_knee.1 * s, sw, dark, alpha, false, tf);
+    draw_line(pixmap, hip.0 + l_knee.0 * s, hip.1 + l_knee.1 * s, hip.0 + l_foot.0 * s, hip.1 + l_foot.1 * s, sw, dark, alpha, false, tf);
+    draw_line(pixmap, shoulder.0, shoulder.1, cx + l_elbow.0 * s, hip_y + l_elbow.1 * s, sw * 0.9, dark, alpha, false, tf);
+    draw_line(pixmap, cx + l_elbow.0 * s, hip_y + l_elbow.1 * s, cx + l_hand.0 * s, hip_y + l_hand.1 * s, sw * 0.9, dark, alpha, false, tf);
+
+    // Spine
+    draw_line(pixmap, hip.0, hip.1, shoulder.0, shoulder.1, sw * 1.08, col, alpha, false, tf);
+
+    // Front leg & arm
+    draw_line(pixmap, hip.0, hip.1, hip.0 + r_knee.0 * s, hip.1 + r_knee.1 * s, sw, col, alpha, false, tf);
+    draw_line(pixmap, hip.0 + r_knee.0 * s, hip.1 + r_knee.1 * s, hip.0 + r_foot.0 * s, hip.1 + r_foot.1 * s, sw, col, alpha, false, tf);
+    draw_line(pixmap, shoulder.0, shoulder.1, cx + r_elbow.0 * s, hip_y + r_elbow.1 * s, sw * 0.9, col, alpha, false, tf);
+    draw_line(pixmap, cx + r_elbow.0 * s, hip_y + r_elbow.1 * s, cx + r_hand.0 * s, hip_y + r_hand.1 * s, sw * 0.9, col, alpha, false, tf);
+
+    // Expressive Head
+    draw_solid_circle(pixmap, head.0, head.1, 16.5 * s, col, alpha, false, tf);
+    draw_solid_circle(pixmap, head.0 - 4.0 * s, head.1 - 4.0 * s, 5.0 * s, KZ_CREAM, alpha * 0.45, false, tf);
+
+    // Optional Shield Arc in Shield pose
+    if matches!(pose, HeroPose::Shield) {
+        let sx = cx + 48.0 * s * d;
+        let sy = hip_y - 24.0 * s;
+        let a_mid = if facing_right { 0.0 } else { PI };
+        draw_arc(pixmap, sx - 28.0 * s * d, sy, 52.0 * s, a_mid - 0.85, a_mid + 0.85, 7.5 * s, KZ_TEAL, alpha, false, tf);
+        draw_glow_circle(pixmap, sx, sy, 65.0 * s, KZ_TEAL, alpha * 0.35, tf);
+    }
+}

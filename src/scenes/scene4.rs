@@ -89,6 +89,8 @@ pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
         draw_rounded_rect(pixmap, sx0, sy, sw, 18.0, 9.0, KZ_NAVY, temp_a * 0.9, false, tf);
         draw_rounded_rect(pixmap, sx0, sy, sw * temp_p, 18.0, 9.0, lerp_rgb(KZ_TEAL, KZ_CORAL, temp_p), temp_a, false, tf);
         draw_solid_circle(pixmap, sx0 + sw * temp_p, sy + 9.0, 18.0, KZ_CREAM, temp_a, false, tf);
+        // Hero physically pushing the Temperature slider knob!
+        draw_ab_hero(pixmap, sx0 + sw * temp_p - 44.0, sy - 30.0, 1.05, KZ_ORANGE, HeroPose::Push, time * 7.0, true, temp_a, tf);
         draw_text_centered(pixmap, &format!("TEMPERATURE : {:.1}", temp_val), CX, sy + 56.0, 16.0, 4.5, 1.8, KZ_GOLD, temp_a, tf);
         draw_kz_character(pixmap, 250.0, 680.0, 1.25, KZ_TEAL, true, time * 3.0, true, temp_a, tf);
     }
