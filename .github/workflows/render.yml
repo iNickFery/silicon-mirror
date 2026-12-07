@@ -1,4 +1,4 @@
-name: Render Silicon Mirror (5m Fast-Paced Parallel Pipeline)
+name: Render Silicon Mirror (9m Alan Becker Parallel Pipeline)
 
 on:
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - name: Install FFmpeg (Ubuntu 26.04)
         run: |
@@ -73,7 +73,7 @@ jobs:
           name: silicon-mirror-bin
           path: .
 
-      - name: Render chunk ${{ matrix.chunk }} / 15
+      - name: Render chunk ${{ matrix.chunk }} / 18
         run: |
           chmod +x ./silicon-mirror
           PRESET="${{ inputs.preset || 'fullhd' }}"
@@ -96,7 +96,7 @@ jobs:
             --fps "$FPS" \
             --crf "$CRF" \
             --chunk "${{ matrix.chunk }}" \
-            --total-chunks 15 \
+            --total-chunks 18 \
             --output "part_${{ matrix.chunk }}.mp4"
 
       - name: Upload rendered segment
@@ -125,46 +125,46 @@ jobs:
           name: silicon-mirror-bin
           path: .
 
-      - name: Download all 15 video segments
+      - name: Download all 18 video segments
         uses: actions/download-artifact@v4
         with:
           pattern: segment-*
           merge-multiple: true
           path: segments
 
-      - name: Synthesize 5m soundtrack & merge final video
+      - name: Synthesize 9m soundtrack & merge final video
         run: |
           chmod +x ./silicon-mirror
           ./silicon-mirror --audio-only --output soundtrack.wav
 
           cd segments
-          for i in $(seq 0 14); do
+          for i in $(seq 0 17); do
             echo "file 'part_${i}.mp4'" >> concat.txt
           done
-          ffmpeg -y -f concat -safe 0 -i concat.txt -i ../soundtrack.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart ../silicon_mirror_5m.mp4
-          ls -lh ../silicon_mirror_5m.mp4
+          ffmpeg -y -f concat -safe 0 -i concat.txt -i ../soundtrack.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart ../silicon_mirror_9m.mp4
+          ls -lh ../silicon_mirror_9m.mp4
 
-      - name: Upload final 5m animation
+      - name: Upload final 9m animation
         uses: actions/upload-artifact@v4
         with:
-          name: silicon-mirror-5m-${{ inputs.preset || 'fullhd' }}
-          path: silicon_mirror_5m.mp4
+          name: silicon-mirror-9m-${{ inputs.preset || 'fullhd' }}
+          path: silicon_mirror_9m.mp4
           retention-days: 14
 
       - name: Transcode lightweight 480p 60fps version
         run: |
-          ffmpeg -y -i silicon_mirror_5m.mp4 \
+          ffmpeg -y -i silicon_mirror_9m.mp4 \
             -vf "scale=-2:480:flags=lanczos" \
             -r 60 \
             -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p -profile:v high \
             -c:a aac -b:a 128k \
             -movflags +faststart \
-            silicon_mirror_5m_480p60.mp4
-          ls -lh silicon_mirror_5m_480p60.mp4
+            silicon_mirror_9m_480p60.mp4
+          ls -lh silicon_mirror_9m_480p60.mp4
 
       - name: Upload lightweight 480p 60fps animation
         uses: actions/upload-artifact@v4
         with:
-          name: silicon-mirror-5m-480p60
-          path: silicon_mirror_5m_480p60.mp4
+          name: silicon-mirror-9m-480p60
+          path: silicon_mirror_9m_480p60.mp4
           retention-days: 14

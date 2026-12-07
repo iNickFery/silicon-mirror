@@ -3,59 +3,52 @@ use tiny_skia::Pixmap;
 
 #[inline]
 pub fn bloom_for_time(t: f32) -> f32 {
-    let f0 = smoothstep(18.6, 19.0, t) * (1.0 - smoothstep(19.0, 20.0, t));
-    let f3 = smoothstep(112.5, 114.0, t) * (1.0 - smoothstep(114.0, 115.5, t));
-    let f4 = smoothstep(142.5, 144.0, t) * (1.0 - smoothstep(144.0, 146.0, t));
-    0.16 + (f0 + f3 + f4) * 0.18
+    let f_ch1 = smoothstep(71.5, 73.0, t) * (1.0 - smoothstep(73.0, 75.5, t));
+    let f_ch3 = smoothstep(177.0, 180.0, t) * (1.0 - smoothstep(180.0, 182.0, t));
+    let f_ch4 = smoothstep(222.5, 225.0, t) * (1.0 - smoothstep(225.0, 227.5, t));
+    let f_ch8 = smoothstep(395.0, 398.0, t) * (1.0 - smoothstep(398.0, 402.0, t));
+    0.34 + (f_ch1 + f_ch3 + f_ch4 + f_ch8) * 0.24
 }
 
 #[inline]
 pub fn chroma_for_time(t: f32) -> f32 {
-    // Cold Open flash (19.0s)
-    let c0 = smoothstep(18.6, 19.0, t) * (1.0 - smoothstep(19.0, 20.0, t)) * 6.5;
-
-    // Act I: IF/ELSE shatter (41.5s)
-    let c1 = smoothstep(41.0, 42.0, t) * (1.0 - smoothstep(42.5, 44.0, t)) * 6.0;
-
-    // Act II: QUEEN discovery (79.0s)
-    let c2 = smoothstep(78.5, 79.5, t) * (1.0 - smoothstep(80.5, 82.0, t)) * 4.2;
-
-    // Act III: 2 error impacts (100.5s, 104.5s), Grokking snap (108.5s), Supernova (114.0s)
-    let mut c3 = 0.0f32;
-    for &et in &[100.5f32, 104.5, 108.5] {
-        let dt = t - et;
-        if dt >= 0.0 && dt < 1.2 {
-            c3 += (-dt * 4.5).exp() * 9.0;
+    // Explosion & impact timestamps across the 540s Alan Becker timeline
+    let impacts = [
+        5.8f32,  // Ch1: 0/1 split
+        27.5,    // Ch1: 256 power burst
+        72.0,    // Ch2: IF/ELSE cage shatter
+        127.5,   // Ch3: QUEEN vector burst
+        157.0,   // Ch4: Loss impact 1
+        164.0,   // Ch4: Loss impact 2
+        179.0,   // Ch4: Hypernova dive
+        224.0,   // Ch5: Gyro launch
+        304.0,   // Ch7: Omega Boss awakening
+        316.5,   // Ch8: Rogue NaN corruption!
+        350.5,   // Ch8: Shield parry!
+        396.0,   // Ch9: Black hole smash on Omega!
+        527.0,   // Ch12: Mirror hand touch!
+    ];
+    let mut c = 0.0f32;
+    for &it in &impacts {
+        let dt = t - it;
+        if dt >= 0.0 && dt < 1.8 {
+            c += (-dt * 3.2).exp() * 8.5;
         }
     }
-    let c3_flash = smoothstep(112.5, 114.0, t) * (1.0 - smoothstep(114.0, 115.2, t)) * 7.5;
 
-    // Act IV: Scaling Singularity (144.0s)
-    let c4 = smoothstep(142.5, 144.0, t) * (1.0 - smoothstep(144.0, 146.0, t)) * 9.5;
-
-    // Act VII: Shadow & Hallucination glitch bursts (206..224s)
-    let s7_hit = if t >= 206.5 && t <= 209.5 {
-        (-(t - 206.5) * 2.2).exp() * 10.5
-    } else if t >= 214.0 && t <= 224.0 && (t * 6.5).fract() < 0.14 {
-        6.5
-    } else {
-        0.0
-    };
-
-    // Act IX: Iris fusion peak (284..290s)
-    let c9 = smoothstep(283.0, 286.0, t) * (1.0 - smoothstep(286.0, 290.0, t)) * 4.2;
-
-    c0 + c1 + c2 + c3 + c3_flash + c4 + s7_hit + c9
+    // Glitch spikes during Omega Boss fight (315..398s)
+    if t >= 316.0 && t <= 396.0 && (t * 6.5).fract() < 0.08 {
+        c += 5.5;
+    }
+    c
 }
 
 #[inline]
 pub fn glitch_for_time(t: f32) -> f32 {
-    if t >= 18.7 && t <= 19.2 {
-        0.7
-    } else if t >= 206.5 && t <= 209.2 {
+    if t >= 316.0 && t <= 318.8 {
         1.0
-    } else if t >= 215.0 && t <= 224.0 && (t * 5.7).fract() < 0.10 {
-        0.7
+    } else if t >= 325.0 && t <= 395.0 && (t * 5.3).fract() < 0.06 {
+        0.65
     } else {
         0.0
     }
@@ -130,7 +123,6 @@ pub fn apply_post_fx(
 
     let data = pixmap.data_mut();
 
-    // 0. Optional Horizontal Glitch Band Slicing
     if glitch_amount > 0.05 {
         let band_h = (h / 26).max(4);
         let max_shift = ((w as f32 * 0.025) * glitch_amount) as isize;
@@ -156,7 +148,6 @@ pub fn apply_post_fx(
         }
     }
 
-    // 1. Optional Radial Chromatic Aberration
     if chroma_amount > 0.15 {
         let src_copy = data.to_vec();
         let cx = w as f32 * 0.5;
@@ -193,7 +184,6 @@ pub fn apply_post_fx(
         }
     }
 
-    // 2. Optical Bloom
     let bw = (w / 4).max(1);
     let bh = (h / 4).max(1);
     let mut buf_a = vec![[0.0f32; 3]; bw * bh];
@@ -230,7 +220,6 @@ pub fn apply_post_fx(
         box_blur_v(&buf_b, &mut buf_a, bw, bh, rad_y);
     }
 
-    // 3. Composite Bloom + Subtle Film Grain
     let frame_seed = frame.wrapping_mul(0x9e37_79b9);
     let max_bx = (bw - 1) as f32;
     let max_by = (bh - 1) as f32;
@@ -269,7 +258,7 @@ pub fn apply_post_fx(
             }
 
             let hval = hash_u32((y * w + x) as u32 ^ frame_seed);
-            let grain = ((hval & 0xff) as f32 / 127.5 - 1.0) * 1.4;
+            let grain = ((hval & 0xff) as f32 / 127.5 - 1.0) * 1.8;
 
             data[idx] = (r + grain).clamp(0.0, 255.0) as u8;
             data[idx + 1] = (g + grain).clamp(0.0, 255.0) as u8;

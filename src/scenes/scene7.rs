@@ -1,90 +1,94 @@
+use crate::becker::*;
 use crate::engine::*;
-use crate::kurzgesagt::*;
-use std::f32::consts::TAU;
-use tiny_skia::{Pixmap, Transform};
+use std::f32::consts::{PI, TAU};
+use tiny_skia::Pixmap;
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
-    let sec = local_t * 30.0;
-    let glitch_shake = if sec >= 2.8 && sec <= 5.5 {
-        (-(sec - 2.8) * 1.4).exp() * 12.0
+    let sec = local_t * 45.0;
+
+    let hit_shake = if sec >= 1.5 && sec <= 4.0 {
+        (-(sec - 1.5) * 2.0).exp() * 16.0
+    } else if sec >= 35.0 && sec <= 38.0 {
+        (-(sec - 35.0) * 2.4).exp() * 18.0
     } else {
         0.0
     };
-    let cam = Camera { x: CX, y: CY, zoom: 1.0, rot_deg: 0.0 }.with_shake(time, glitch_shake);
+    let cam = Camera { x: CX, y: CY, zoom: 1.0, rot_deg: 0.0 }.with_shake(time, hit_shake);
     let tf = cam.to_transform(pixmap.width(), pixmap.height());
 
-    // Sky transitions from dramatic crimson shadow -> calm teal/indigo alignment!
-    let calm_p = smoothstep(20.5, 26.5, sec);
-    let sky_top = lerp_rgb(KZ_SKY_RED, KZ_SKY_TOP, calm_p);
-    let sky_bot = lerp_rgb((105, 24, 52), KZ_SKY_BOT, calm_p);
-    draw_kz_sky(pixmap, sky_top, sky_bot, time, 0.75, tf);
-    draw_act_card(pixmap, "ACT VII", "THE SHADOW & ALIGNMENT", sec, KZ_CORAL);
+    let corrupt = smoothstep(0.8, 2.5, sec);
+    draw_ab_bg(pixmap, time, 0.35, lerp_rgb(AB_AI, AB_BOSS, corrupt), tf);
 
-    // 1) 2.5..11.5s: Robot Confidently Saying "99% SURE!" while Holding Nonsense Glitch!
-    let hall_a = smoothstep(2.4, 3.5, sec) * (1.0 - smoothstep(10.5, 11.6, sec));
-    if hall_a > 0.01 {
-        draw_kz_horizon(pixmap, 790.0, 2200.0, (74, 24, 52), (34, 12, 28), hall_a, tf);
-        draw_kz_character(pixmap, CX - 200.0, 680.0, 1.6, KZ_CORAL, true, time * 4.0, true, hall_a, tf);
+    let floor_y = 770.0;
+    draw_line(pixmap, 120.0, floor_y, VIRTUAL_W - 120.0, floor_y, 2.5, AB_CHALK, 0.45, true, tf);
 
-        // Confident speech sign
-        draw_rounded_rect(pixmap, CX - 20.0, 290.0, 560.0, 220.0, 28.0, KZ_NAVY, hall_a * 0.92, false, tf);
-        stroke_rounded_rect(pixmap, CX - 20.0, 290.0, 560.0, 220.0, 28.0, 4.0, KZ_CORAL, hall_a, false, tf);
-        draw_text_centered(pixmap, "CONFIDENCE: 99%", CX + 260.0, 365.0, 18.0, 4.5, 2.0, KZ_GOLD, hall_a, tf);
-        draw_text_centered(pixmap, "TRUTH: 0%", CX + 260.0, 445.0, 18.0, 4.5, 2.0, KZ_CORAL, hall_a, tf);
+    // 1) Omega Boss hovering at top-right / center-top firing lasers & NaN!
+    let boss_x = lerp(CX, CX + 320.0, smoothstep(5.0, 11.0, sec));
+    let boss_y = lerp(CY - 55.0, 290.0, smoothstep(5.0, 11.0, sec));
+    draw_omega_boss(pixmap, boss_x, boss_y, 145.0, corrupt, time, 1.0, tf);
 
-        draw_text_centered(pixmap, "HALLUCINATING WITH CONFIDENCE", CX, 100.0, 18.0, 5.5, 2.0, KZ_CORAL, hall_a, tf);
+    if sec >= 1.0 && sec <= 4.5 {
+        draw_explosion(pixmap, boss_x, boss_y, 380.0, sub_t(sec, 1.0, 3.8), AB_BOSS, tf);
+        draw_text_centered(pixmap, "NaN", boss_x, boss_y - 175.0, 22.0, 4.0, 2.2, AB_BOSS, 1.0 - sub_t(sec, 3.0, 4.5), tf);
     }
 
-    // 2) 11.0..21.0s: Runaway Paperclip / Drone Replication Swarm
-    let swarm_a = smoothstep(11.0, 12.2, sec) * (1.0 - smoothstep(20.0, 21.5, sec));
-    if swarm_a > 0.01 {
-        let grow = ease_in_cubic(sub_t(sec, 11.5, 19.5));
-        let count = (12.0 + grow * 140.0) as usize;
-        for i in 0..count {
-            let fi = i as f32;
-            let a = fi * 2.3999632 + time * 0.45;
-            let r = (fi + 1.0).sqrt() * 34.0 * (0.4 + grow * 1.15);
-            let px = CX + a.cos() * r;
-            let py = CY + a.sin() * r * 0.72;
-            draw_solid_circle(pixmap, px, py, 11.0, KZ_CORAL, swarm_a * 0.9, false, tf);
-            draw_solid_circle(pixmap, px - 3.0, py - 3.0, 3.5, KZ_CREAM, swarm_a * 0.7, false, tf);
+    // 2) 10..31s: Boss Sweeping Crimson Lasers & Rogue Swarm Chasing Hero!
+    if sec >= 10.0 && sec < 33.0 {
+        // Sweeping crimson laser beam
+        let sweep = ((sec - 10.0) * 0.55).sin();
+        let target_x = CX - 180.0 + sweep * 520.0;
+        draw_line(pixmap, boss_x, boss_y, target_x, floor_y, 14.0, AB_BOSS, 0.55, true, tf);
+        draw_line(pixmap, boss_x, boss_y, target_x, floor_y, 4.0, AB_CHALK, 0.9, true, tf);
+        draw_glow_circle(pixmap, target_x, floor_y, 55.0, AB_BOSS, 0.75, tf);
+
+        // Chasing red drones
+        for d in 0..18 {
+            let fd = d as f32;
+            let u = (time * 0.55 + fd * 0.08).fract();
+            let dx = lerp(boss_x, 220.0, u);
+            let dy = lerp(boss_y, floor_y - 60.0, u) + (fd * 1.9 + time * 5.0).sin() * 65.0;
+            draw_luminous_node(pixmap, dx, dy, 4.5, AB_BOSS, 0.9, tf);
         }
-        // Hero sprinting away from the runaway swarm!
-        let run_x = lerp(CX + 260.0, VIRTUAL_W - 220.0, sub_t(sec, 12.0, 20.0));
-        draw_ab_hero(pixmap, run_x, CY + 190.0, 1.25, KZ_ORANGE, HeroPose::Run, time * 16.0, true, swarm_a, tf);
-        draw_text_centered(pixmap, "UNALIGNED : RUNAWAY GOAL", CX, 100.0, 18.0, 5.5, 2.0, KZ_CORAL, swarm_a, tf);
     }
 
-    // 3) 20.5..30.0s: Two Kurzgesagt Humans Raising Guardrails -> Peaceful Laminar Flow!
-    let align_a = smoothstep(20.5, 21.8, sec) * (1.0 - smoothstep(28.8, 30.0, sec));
-    if align_a > 0.01 {
-        let tame = ease_in_out_cubic(sub_t(sec, 21.2, 27.5));
-        let rail_top = lerp(140.0, 310.0, tame);
-        let rail_bot = lerp(940.0, 730.0, tame);
+    // 3) Hero Choreography: Knocked back -> Sprinting/Backflipping -> Cornered -> Parabolic Shield Parry!
+    let (hx, hy, pose, face_r) = if sec < 6.0 {
+        let p = ease_out_cubic(sub_t(sec, 1.5, 5.5));
+        (lerp(CX - 160.0, 320.0, p), floor_y - 44.0 - (p * PI).sin() * 90.0, StickPose::Knockback, true)
+    } else if sec < 28.0 {
+        let sprint = ((sec - 6.0) * 0.45).sin();
+        let x = CX - 260.0 + sprint * 360.0;
+        let jump_h = ((sec * 2.2).sin().max(0.0)).powi(2) * 140.0;
+        (x, floor_y - 44.0 - jump_h, if jump_h > 25.0 { StickPose::Jump } else { StickPose::Run }, (sec - 6.0).cos() >= 0.0)
+    } else if sec < 34.0 {
+        (lerp(CX - 260.0, 330.0, sub_t(sec, 28.0, 32.0)), floor_y - 44.0, StickPose::Run, false)
+    } else {
+        // Epic Shield Parry stance!
+        (330.0, floor_y - 44.0, StickPose::Shield, true)
+    };
+    draw_stick_figure(pixmap, hx, hy, 1.35, AB_HERO, pose, time * 15.0, face_r, 1.0, tf);
 
-        draw_line(pixmap, 260.0, rail_top, VIRTUAL_W - 260.0, rail_top, 6.0, KZ_TEAL, align_a, false, tf);
-        draw_line(pixmap, 260.0, rail_bot, VIRTUAL_W - 260.0, rail_bot, 6.0, KZ_GOLD, align_a, false, tf);
+    // 4) 34..45s: Giant Boss Laser Beam vs Hero's Cyan Parabolic Shield Parry!
+    if sec >= 34.0 {
+        let shield_x = hx + 62.0;
+        let shield_y = hy - 28.0;
+        // Incoming crimson mega-beam
+        draw_line(pixmap, boss_x, boss_y, shield_x, shield_y, 20.0, AB_BOSS, 0.72, true, tf);
+        draw_line(pixmap, boss_x, boss_y, shield_x, shield_y, 6.0, AB_CHALK, 0.95, true, tf);
+        draw_glow_circle(pixmap, shield_x, shield_y, 95.0, AB_AI, 0.85, tf);
 
-        for stream in 0..6 {
-            let fs = stream as f32;
-            let ty = lerp(rail_top + 60.0, rail_bot - 60.0, fs / 5.0);
-            let col = lerp_rgb(KZ_CORAL, if stream % 2 == 0 { KZ_TEAL } else { KZ_GOLD }, tame);
-            for k in 0..16 {
-                let u = ((k as f32 / 16.0) + time * 0.28).fract();
-                let x = lerp(260.0, VIRTUAL_W - 260.0, u);
-                let chaos = ((u * TAU * 3.0 + fs + time * 4.0).sin() * 130.0) * (1.0 - tame);
-                draw_solid_circle(pixmap, x, ty + chaos, 8.5, col, align_a * 0.92, false, tf);
+        // Deflected Cyan Counter-Beam shooting right back at Boss after sec = 38.0!
+        if sec >= 38.0 {
+            let ret_p = ease_out_expo(sub_t(sec, 38.0, 42.0));
+            let rx = lerp(shield_x, boss_x, ret_p);
+            let ry = lerp(shield_y, boss_y, ret_p);
+            draw_line(pixmap, shield_x, shield_y, rx, ry, 14.0, AB_AI, 0.9, true, tf);
+            draw_line(pixmap, shield_x, shield_y, rx, ry, 4.5, AB_CHALK, 1.0, true, tf);
+            if ret_p > 0.9 {
+                draw_explosion(pixmap, boss_x, boss_y, 340.0, sub_t(sec, 41.5, 45.0), AB_AI, tf);
             }
         }
-
-        draw_kz_horizon(pixmap, 810.0, 2200.0, KZ_MINT, (20, 95, 76), align_a, tf);
-        // Hero raising a glowing Teal Alignment Shield to calm the swarm!
-        draw_ab_hero(pixmap, 320.0, 748.0, 1.35, KZ_ORANGE, HeroPose::Shield, time * 3.0, true, align_a, tf);
-        draw_kz_character(pixmap, VIRTUAL_W - 210.0, 740.0, 1.25, KZ_GOLD, false, -time * 2.5, false, align_a, tf);
-
-        draw_text_centered(pixmap, "HUMAN ALIGNMENT & SAFETY", CX, 100.0, 18.0, 5.5, 2.0, KZ_TEAL, align_a, tf);
     }
 
-    draw_kz_wipe(pixmap, sub_t(sec, 29.0, 30.0), KZ_SKY_TOP);
-    let _ = Transform::identity();
+    draw_vignette(pixmap, 0.48);
 }

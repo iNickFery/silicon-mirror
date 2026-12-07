@@ -1,6 +1,6 @@
 mod audio;
+mod becker;
 mod engine;
-mod kurzgesagt;
 mod postfx;
 mod scenes;
 
@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 use tiny_skia::Pixmap;
 
-const DURATION_SECS: f32 = 300.0;
+const DURATION_SECS: f32 = 540.0;
 
 struct Config {
     width: u32,
@@ -111,26 +111,21 @@ fn render_frame_bytes(frame: u32, fps: u32, width: u32, height: u32) -> Vec<u8> 
     let mut pixmap = Pixmap::new(width, height).expect("Failed to allocate Pixmap");
     let t = frame as f32 / fps as f32;
 
-    if t < 24.0 {
-        scenes::scene0::render(&mut pixmap, (t / 24.0).clamp(0.0, 1.0), t);
-    } else if t < 54.0 {
-        scenes::scene1::render(&mut pixmap, ((t - 24.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 84.0 {
-        scenes::scene2::render(&mut pixmap, ((t - 54.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 114.0 {
-        scenes::scene3::render(&mut pixmap, ((t - 84.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 144.0 {
-        scenes::scene4::render(&mut pixmap, ((t - 114.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 174.0 {
-        scenes::scene5::render(&mut pixmap, ((t - 144.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 204.0 {
-        scenes::scene6::render(&mut pixmap, ((t - 174.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 234.0 {
-        scenes::scene7::render(&mut pixmap, ((t - 204.0) / 30.0).clamp(0.0, 1.0), t);
-    } else if t < 264.0 {
-        scenes::scene8::render(&mut pixmap, ((t - 234.0) / 30.0).clamp(0.0, 1.0), t);
-    } else {
-        scenes::scene9::render(&mut pixmap, ((t - 264.0) / 36.0).clamp(0.0, 1.0), t);
+    let idx = ((t / 45.0).floor() as usize).min(11);
+    let u = ((t - idx as f32 * 45.0) / 45.0).clamp(0.0, 1.0);
+    match idx {
+        0 => scenes::scene0::render(&mut pixmap, u, t),
+        1 => scenes::scene1::render(&mut pixmap, u, t),
+        2 => scenes::scene2::render(&mut pixmap, u, t),
+        3 => scenes::scene3::render(&mut pixmap, u, t),
+        4 => scenes::scene4::render(&mut pixmap, u, t),
+        5 => scenes::scene5::render(&mut pixmap, u, t),
+        6 => scenes::scene6::render(&mut pixmap, u, t),
+        7 => scenes::scene7::render(&mut pixmap, u, t),
+        8 => scenes::scene8::render(&mut pixmap, u, t),
+        9 => scenes::scene9::render(&mut pixmap, u, t),
+        10 => scenes::scene10::render(&mut pixmap, u, t),
+        _ => scenes::scene11::render(&mut pixmap, u, t),
     }
 
     postfx::apply_post_fx(

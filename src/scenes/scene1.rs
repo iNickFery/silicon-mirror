@@ -1,174 +1,122 @@
+use crate::becker::*;
 use crate::engine::*;
-use crate::kurzgesagt::*;
-use std::f32::consts::TAU;
-use tiny_skia::{BlendMode, LineCap, Paint, PathBuilder, Pixmap, Stroke, Transform};
-
-fn draw_solid_gear(
-    pixmap: &mut Pixmap,
-    cx: f32,
-    cy: f32,
-    r: f32,
-    teeth: usize,
-    angle: f32,
-    col: (u8, u8, u8),
-    alpha: f32,
-    tf: Transform,
-) {
-    if alpha <= 0.005 {
-        return;
-    }
-    let dark = lerp_rgb(col, KZ_NAVY, 0.35);
-    for t in 0..teeth {
-        let a = angle + (t as f32 / teeth as f32) * TAU;
-        draw_line(
-            pixmap,
-            cx + a.cos() * (r * 0.72),
-            cy + a.sin() * (r * 0.72),
-            cx + a.cos() * (r * 1.04),
-            cy + a.sin() * (r * 1.04),
-            16.0,
-            dark,
-            alpha,
-            false,
-            tf,
-        );
-    }
-    draw_solid_circle(pixmap, cx, cy, r * 0.82, col, alpha, false, tf);
-    draw_solid_circle(pixmap, cx, cy, r * 0.34, KZ_SKY_BOT, alpha, false, tf);
-    draw_ring(pixmap, cx, cy, r * 0.34, 4.0, KZ_CREAM, alpha * 0.8, false, tf);
-}
+use std::f32::consts::{PI, TAU};
+use tiny_skia::Pixmap;
 
 pub fn render(pixmap: &mut Pixmap, local_t: f32, time: f32) {
-    let sec = local_t * 30.0;
-    let cam = Camera { x: CX, y: CY, zoom: 1.0, rot_deg: 0.0 };
+    let sec = local_t * 45.0;
+
+    let slam_shake = if sec > 5.0 && sec < 5.7 {
+        (-(sec - 5.0) * 8.0).exp() * 14.0
+    } else if sec > 27.0 && sec < 28.5 {
+        (-(sec - 27.0) * 4.5).exp() * 18.0
+    } else {
+        0.0
+    };
+    let cam = Camera { x: CX, y: CY, zoom: 1.0, rot_deg: 0.0 }.with_shake(time, slam_shake);
     let tf = cam.to_transform(pixmap.width(), pixmap.height());
 
-    draw_kz_sky(pixmap, KZ_SKY_TOP, KZ_SKY_BOT, time, 0.75, tf);
-    draw_act_card(pixmap, "ACT I", "FROM GEARS TO NEURONS", sec, KZ_TEAL);
+    draw_ab_bg(pixmap, time, 0.55, AB_AI, tf);
 
-    // 1) 2.5..9.5s: Colorful Clockwork Gears + Human turning crank
-    let gear_a = smoothstep(2.4, 3.4, sec) * (1.0 - smoothstep(8.6, 9.6, sec));
-    if gear_a > 0.01 {
-        let pop = ease_out_back(sub_t(sec, 2.5, 3.8));
-        draw_solid_gear(pixmap, CX - 160.0, CY - 40.0, 145.0 * pop, 12, time * 0.8, KZ_GOLD, gear_a, tf);
-        draw_solid_gear(pixmap, CX + 80.0, CY - 40.0, 95.0 * pop, 8, -time * 1.2 + 0.3, KZ_TEAL, gear_a, tf);
-        draw_solid_gear(pixmap, CX + 210.0, CY + 115.0, 110.0 * pop, 10, time * 0.96, KZ_CORAL, gear_a, tf);
-        draw_kz_horizon(pixmap, 810.0, 2100.0, KZ_NAVY, (10, 14, 34), gear_a, tf);
-        draw_ab_hero(pixmap, CX - 345.0, 745.0, 1.45, KZ_ORANGE, HeroPose::Push, time * 8.0, true, gear_a, tf);
-        draw_text_centered(pixmap, "MECHANICAL LOGIC", CX, 110.0, 18.0, 5.5, 2.0, KZ_GOLD, gear_a, tf);
+    let floor_y = 750.0;
+    draw_line(pixmap, 140.0, floor_y, VIRTUAL_W - 140.0, floor_y, 2.5, AB_CHALK, 0.5, true, tf);
+
+    // 1) 0..28s: Hero falls into Blueprint Grid & gets trapped in IF / ELSE Logic Prison!
+    let cage_a = 1.0 - smoothstep(27.0, 29.0, sec);
+    if cage_a > 0.01 {
+        let wall_drop = ease_out_expo(sub_t(sec, 4.5, 5.5));
+        let shatter_p = ease_in_cubic(sub_t(sec, 27.0, 29.0));
+
+        // Left & Right prison walls ('IF' and 'ELSE')
+        let wall_l = CX - 260.0 - shatter_p * 320.0;
+        let wall_r = CX + 260.0 + shatter_p * 320.0;
+        let wall_top = lerp(-200.0, 320.0, wall_drop) - shatter_p * 180.0;
+        draw_line(pixmap, wall_l, wall_top, wall_l, floor_y, 7.0, AB_CHALK, cage_a, true, tf);
+        draw_line(pixmap, wall_r, wall_top, wall_r, floor_y, 7.0, AB_CHALK, cage_a, true, tf);
+        draw_line(pixmap, wall_l, wall_top, wall_r, wall_top, 7.0, AB_CHALK, cage_a, true, tf);
+
+        draw_text_centered(pixmap, "IF", wall_l - 62.0, 520.0, 28.0, 3.0, 2.8, AB_AI, cage_a, tf);
+        draw_text_centered(pixmap, "ELSE", wall_r + 88.0, 520.0, 24.0, 3.0, 2.4, AB_BOSS, cage_a, tf);
+
+        // Hero behavior inside the cage: falls -> runs left (hits wall!) -> runs right (hits wall!) -> grabs '!=' crowbar & breaks out!
+        let (hx, hy, pose, face_r) = if sec < 4.5 {
+            let fall = ease_in_cubic(sub_t(sec, 0.0, 2.5));
+            (CX, lerp(160.0, floor_y - 44.0, fall), StickPose::Jump, true)
+        } else if sec < 11.0 {
+            let p = sub_t(sec, 6.0, 10.5);
+            let x = if p < 0.7 { lerp(CX, wall_l + 46.0, p / 0.7) } else { lerp(wall_l + 46.0, CX - 90.0, (p - 0.7) / 0.3) };
+            (x, floor_y - 44.0, if p < 0.7 { StickPose::Run } else { StickPose::Knockback }, p < 0.7)
+        } else if sec < 17.5 {
+            let p = sub_t(sec, 11.5, 17.0);
+            let x = if p < 0.7 { lerp(CX - 90.0, wall_r - 46.0, p / 0.7) } else { lerp(wall_r - 46.0, CX, (p - 0.7) / 0.3) };
+            (x, floor_y - 44.0, if p < 0.7 { StickPose::Run } else { StickPose::Knockback }, p < 0.7)
+        } else if sec < 24.0 {
+            let p = ease_in_out_cubic(sub_t(sec, 18.5, 22.5));
+            (lerp(CX, wall_l + 55.0, p), floor_y - 44.0, StickPose::Run, false)
+        } else {
+            (wall_l + 55.0, floor_y - 44.0, StickPose::Attack, false)
+        };
+
+        draw_stick_figure(pixmap, hx, hy, 1.4, AB_HERO, pose, time * 14.0, face_r, 1.0, tf);
+
+        // Loose '!=' crowbar symbol inside the cage
+        if sec >= 17.5 && sec < 27.5 {
+            let sym_x = if sec < 22.0 { wall_l + 110.0 } else { hx - 32.0 };
+            let sym_y = if sec < 22.0 { floor_y - 32.0 } else { hy - 22.0 };
+            draw_text_centered(pixmap, "!=", sym_x, sym_y, 24.0, 2.0, 2.6, AB_GOLD, cage_a, tf);
+        }
+
+        if sec > 10.2 && sec < 11.4 {
+            draw_explosion(pixmap, wall_l, floor_y - 80.0, 110.0, sub_t(sec, 10.2, 11.4), AB_BOSS, tf);
+        }
+        if sec > 16.5 && sec < 17.8 {
+            draw_explosion(pixmap, wall_r, floor_y - 80.0, 110.0, sub_t(sec, 16.5, 17.8), AB_BOSS, tf);
+        }
     }
 
-    // 2) 9.0..15.8s: Turing Tape Machine with Pastel Cards & Robot
-    let tape_a = smoothstep(9.0, 10.0, sec) * (1.0 - smoothstep(14.8, 15.8, sec));
-    if tape_a > 0.01 {
-        let scroll = sec * 2.5;
-        let base_cell = scroll.floor() as i32;
-        let frac = scroll - base_cell as f32;
-        let cell_w = 124.0;
-        for offset in -7..=7 {
-            let idx = base_cell + offset;
-            let cx_c = CX + (offset as f32 - frac) * cell_w;
-            let bit = if hash_u32(idx as u32 * 37 + 11) % 2 == 0 { "0" } else { "1" };
-            let is_head = (cx_c - CX).abs() < cell_w * 0.55;
-            let card_col = if is_head { KZ_GOLD } else if bit == "0" { KZ_TEAL } else { KZ_VIOLET };
-            draw_rounded_rect(pixmap, cx_c - 50.0, CY - 62.0, 100.0, 124.0, 16.0, card_col, tape_a * if is_head { 1.0 } else { 0.72 }, false, tf);
-            draw_text_centered(pixmap, bit, cx_c, CY, 30.0, 2.0, 2.6, KZ_NAVY, tape_a, tf);
+    // 2) 27.0..45.0s: Cage Shatters -> Birth of the Cyan Neuron Companion!
+    if sec >= 27.0 {
+        if sec < 29.2 {
+            draw_explosion(pixmap, CX, CY, 520.0, sub_t(sec, 27.0, 29.0), AB_AI, tf);
         }
-        draw_hud_brackets(pixmap, CX - 64.0, CY - 78.0, 128.0, 156.0, 22.0, 3.0, KZ_CREAM, tape_a, tf);
-        draw_ab_hero(pixmap, CX, CY - 110.0, 1.15, KZ_ORANGE, HeroPose::Run, time * 14.0, true, tape_a, tf);
-        draw_kz_character(pixmap, CX, CY + 195.0, 1.15, KZ_TEAL, true, time * 4.0, true, tape_a, tf);
-        draw_text_centered(pixmap, "TURING TAPE : 0 AND 1", CX, 110.0, 18.0, 5.5, 2.0, KZ_TEAL, tape_a, tf);
+
+        // Floating sparks from shattered logic
+        let spark_a = smoothstep(27.0, 28.5, sec) * (1.0 - smoothstep(38.0, 44.0, sec));
+        for i in 0..42 {
+            let s = i as u32 * 53 + 7;
+            let sx = CX + hash_signed(s) * 680.0;
+            let sy = CY + hash_signed(s + 1) * 320.0 + (time * 1.5 + i as f32).sin() * 25.0;
+            draw_luminous_node(pixmap, sx, sy, 3.2, if i % 2 == 0 { AB_AI } else { AB_GOLD }, spark_a * 0.7, tf);
+        }
+
+        // Cyan Neuron Orb floats down curiously and circles Hero!
+        let orbit_p = sub_t(sec, 30.0, 42.0);
+        let nx = CX + (orbit_p * TAU * 1.5).cos() * lerp(240.0, 75.0, orbit_p);
+        let ny = floor_y - 120.0 + (orbit_p * TAU * 1.5).sin() * 55.0;
+        draw_glow_circle(pixmap, nx, ny, 75.0, AB_AI, 0.75, tf);
+        draw_luminous_node(pixmap, nx, ny, 14.0, AB_AI, 1.0, tf);
+
+        let launch_p = ease_in_cubic(sub_t(sec, 41.5, 45.0));
+        let hx = lerp(CX - 180.0, CX, smoothstep(30.0, 38.0, sec));
+        let hy = lerp(floor_y - 44.0, -140.0, launch_p);
+        let pose = if launch_p > 0.05 { StickPose::Jump } else { StickPose::Reach };
+        draw_stick_figure(pixmap, hx, hy, 1.4, AB_HERO, pose, time * 10.0, true, 1.0, tf);
+
+        if sec > 30.0 && sec < 33.5 {
+            draw_stick_reaction(pixmap, hx, hy, "?", AB_GOLD, 1.0 - smoothstep(32.5, 33.5, sec), tf);
+        }
+        if launch_p > 0.05 {
+            draw_line(pixmap, hx, hy + 40.0, hx, floor_y, 4.0, AB_AI, 1.0 - launch_p, true, tf);
+        }
     }
 
-    // 3) 15.2..22.8s: Rigid IF/ELSE Tower Shattering when Reality (Trees & Clouds!) Appears
-    let rules_a = smoothstep(15.2, 16.2, sec) * (1.0 - smoothstep(21.6, 22.8, sec));
-    if rules_a > 0.01 {
-        let shatter = ease_in_cubic(sub_t(sec, 17.8, 21.8));
-        let failing = sec >= 17.5;
-        draw_kz_horizon(pixmap, 810.0, 2100.0, KZ_MINT, (20, 95, 76), rules_a, tf);
-        draw_kz_tree(pixmap, 360.0, 815.0, 1.3, KZ_MINT, rules_a, tf);
-        draw_kz_cloud(pixmap, 1520.0, 340.0, 1.4, KZ_CREAM, rules_a * 0.85, tf);
-
-        let boxes: [(f32, f32, &str, (u8, u8, u8)); 3] = [
-            (CX, 280.0, "IF SKY == BLUE", KZ_BLUE),
-            (CX - 280.0, 460.0, "IF LEAF == GREEN", KZ_TEAL),
-            (CX + 280.0, 460.0, "ELSE ERROR", KZ_CORAL),
-        ];
-        for (i, &(bx, by, lbl, base_c)) in boxes.iter().enumerate() {
-            let s = i as u32 * 41 + 9;
-            let rx = bx + hash_signed(s) * 260.0 * shatter;
-            let ry = by + (140.0 + hash_f32(s + 1) * 260.0) * shatter;
-            let col = if failing { KZ_CORAL } else { base_c };
-            let a = rules_a * (1.0 - shatter * 0.8);
-            draw_rounded_rect(pixmap, rx - 155.0, ry - 36.0, 310.0, 72.0, 14.0, col, a, false, tf);
-            draw_text_centered(pixmap, lbl, rx, ry, 13.0, 3.5, 1.6, KZ_CREAM, a, tf);
-        }
-        draw_text_centered(
-            pixmap,
-            if failing { "RIGID RULES BREAK!" } else { "HARD-CODED RULES" },
-            CX,
-            110.0,
-            18.0,
-            5.5,
-            2.0,
-            if failing { KZ_CORAL } else { KZ_CREAM },
-            rules_a,
-            tf,
-        );
+    draw_vignette(pixmap, 0.44);
+    let intro = 1.0 - smoothstep(0.0, 0.9, sec);
+    if intro > 0.005 {
+        draw_screen_overlay(pixmap, AB_AI, intro * 0.88, true);
     }
-
-    // 4) 22.2..30.0s: Bouncy Artificial Neuron + Colorful Sigmoid Activation
-    let neur_a = smoothstep(22.2, 23.4, sec) * (1.0 - smoothstep(29.0, 30.0, sec));
-    if neur_a > 0.01 {
-        let nx = CX - 80.0;
-        let ny = CY;
-        let ys = [330.0f32, 540.0, 750.0];
-        let cols = [KZ_TEAL, KZ_VIOLET, KZ_CORAL];
-        for (i, &iy) in ys.iter().enumerate() {
-            let ix = 340.0;
-            draw_gradient_cubic(pixmap, (ix, iy), (lerp(ix, nx, 0.5), iy), (lerp(ix, nx, 0.5), ny), (nx, ny), 6.0, cols[i], KZ_GOLD, neur_a * 0.85, false, tf);
-            let sp = eval_cubic((ix, iy), (lerp(ix, nx, 0.5), iy), (lerp(ix, nx, 0.5), ny), (nx, ny), (time * 1.4 + i as f32 * 0.3).fract());
-            draw_solid_circle(pixmap, sp.0, sp.1, 9.0, KZ_CREAM, neur_a, false, tf);
-            draw_solid_circle(pixmap, ix, iy, 22.0, cols[i], neur_a, false, tf);
-        }
-        draw_glow_circle(pixmap, nx, ny, 140.0, KZ_GOLD, neur_a * 0.6, tf);
-        draw_solid_circle(pixmap, nx, ny, 48.0, KZ_GOLD, neur_a, false, tf);
-        draw_solid_circle(pixmap, nx - 12.0, ny - 12.0, 16.0, KZ_CREAM, neur_a * 0.8, false, tf);
-
-        let gx = 1220.0;
-        let gy = CY;
-        let gw = 340.0;
-        let gh = 220.0;
-        draw_rounded_rect(pixmap, gx - 20.0, gy - gh * 0.5 - 30.0, gw + 40.0, gh + 60.0, 20.0, KZ_NAVY, neur_a * 0.9, false, tf);
-        stroke_rounded_rect(pixmap, gx - 20.0, gy - gh * 0.5 - 30.0, gw + 40.0, gh + 60.0, 20.0, 3.0, KZ_TEAL, neur_a, false, tf);
-
-        let mut pb = PathBuilder::new();
-        let draw_p = ease_out_cubic(sub_t(sec, 23.4, 27.2));
-        for s in 0..=40 {
-            let u = (s as f32 / 40.0) * draw_p;
-            let x_val = lerp(-6.0, 6.0, u);
-            let sig = 1.0 / (1.0 + (-x_val).exp());
-            let px = gx + u * gw;
-            let py = (gy + gh * 0.45) - sig * (gh * 0.9);
-            if s == 0 { pb.move_to(px, py); } else { pb.line_to(px, py); }
-        }
-        if let Some(p) = pb.finish() {
-            let mut paint = Paint::default();
-            paint.anti_alias = true;
-            paint.blend_mode = BlendMode::SourceOver;
-            paint.set_color(rgba(KZ_GOLD, neur_a));
-            let stroke = Stroke { width: 5.0, line_cap: LineCap::Round, ..Stroke::default() };
-            pixmap.stroke_path(&p, &paint, &stroke, tf, None);
-        }
-        draw_line(pixmap, nx + 44.0, ny, gx - 20.0, ny, 2.5, KZ_GOLD, neur_a * 0.75, false, tf);
-        // Hero surfing up the Sigmoid Activation curve!
-        let surf_u = draw_p;
-        let sx_h = gx + surf_u * gw;
-        let sx_v = lerp(-6.0, 6.0, surf_u);
-        let sy_h = (gy + gh * 0.45) - (1.0 / (1.0 + (-sx_v).exp())) * (gh * 0.9) - 48.0;
-        draw_ab_hero(pixmap, sx_h, sy_h, 0.95, KZ_ORANGE, HeroPose::Surf, time * 6.0, true, neur_a, tf);
-        draw_text_centered(pixmap, "THE ARTIFICIAL NEURON", CX, 110.0, 18.0, 5.5, 2.0, KZ_GOLD, neur_a, tf);
+    let outro = smoothstep(43.8, 45.0, sec);
+    if outro > 0.005 {
+        draw_screen_overlay(pixmap, AB_VOID, outro * 0.95, false);
     }
-
-    draw_kz_wipe(pixmap, sub_t(sec, 29.0, 30.0), KZ_SKY_BOT);
 }
