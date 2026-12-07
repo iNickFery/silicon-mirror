@@ -6,7 +6,7 @@ pub fn bloom_for_time(t: f32) -> f32 {
     let f0 = smoothstep(18.6, 19.0, t) * (1.0 - smoothstep(19.0, 20.0, t));
     let f3 = smoothstep(112.5, 114.0, t) * (1.0 - smoothstep(114.0, 115.5, t));
     let f4 = smoothstep(142.5, 144.0, t) * (1.0 - smoothstep(144.0, 146.0, t));
-    0.42 + (f0 + f3 + f4) * 0.25
+    0.16 + (f0 + f3 + f4) * 0.18
 }
 
 #[inline]
@@ -269,7 +269,7 @@ pub fn apply_post_fx(
             }
 
             let hval = hash_u32((y * w + x) as u32 ^ frame_seed);
-            let grain = ((hval & 0xff) as f32 / 127.5 - 1.0) * 2.2;
+            let grain = ((hval & 0xff) as f32 / 127.5 - 1.0) * 1.4;
 
             data[idx] = (r + grain).clamp(0.0, 255.0) as u8;
             data[idx + 1] = (g + grain).clamp(0.0, 255.0) as u8;
